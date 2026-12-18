@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
+import hmac
 import json
 import os
 import mimetypes
@@ -20,6 +22,66 @@ from .cad_bridges import open_output
 from .studio import NODES, Studio, StudioError
 
 WEB = Path(__file__).resolve().parent / "web"
+
+
+# ---- remote mode (docs/plans/ipad/02-engine-remote.md) ---------------------------------------------------------
+# The engine answers a network behind a TLS edge (or on it) only when `serve()` was started with [server]
+# allow_remote: a bearer token is then required on every /api request, the Host and Origin may name the public
+# address, bodies are capped, and a release is never approved over the network (AGENTS.md rule 6). The desktop app
+# (form/app/main.py) never passes a Remote: its engine is loopback, whatever studio.toml says.
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+_APPROVE_PATH = re.compile(r"approve", re.I)      # as form/http_api.py FORBIDDEN: no route approves over the network
+_COOKIE = "form_session"
+_STARTED = time.time()
+
+
+@dataclasses.dataclass(frozen=True)
+class Remote:
+    """What remote mode needs: the token (form/http_api.py's: one per install, <data>/http_api_token), the origin the
+    iPad is opened with ("" = any Host that reaches the bind, bring-up only), the body cap, the failure limit."""
+    token: str
+    public_url: str = ""
+    max_body: int = 64 << 20
+    failures_per_minute: int = 10
+
+    @property
+    def public_host(self) -> str:
+        return (urlparse(self.public_url).hostname or "") if self.public_url else ""
+
+    @property
+    def secure_cookie(self) -> bool:
+        return self.public_url.startswith("https://")
+
+    @property
+    def public_origin(self) -> str:
+        """scheme://host[:port], for the Origin check: an Origin never has a path."""
+        if not self.public_url:
+            return ""
+        u = urlparse(self.public_url)
+        return f"{u.scheme}://{u.netloc}"
+
+
+def remote_from_config(cfg: dict) -> Remote | None:
+    """None unless [server] allow_remote is true: then the token is made on first use (form/http_api.py) beside the
+    data folder, so `form serve-api` on the same machine shares it."""
+    s = cfg.get("server") or {}
+    if not s.get("allow_remote"):
+        return None
+    from . import http_api
+    token = http_api.load_or_create_token(Path(str(cfg["data"]["dir"])))
+    mb = float(s.get("max_body_mb") or 64)
+    return Remote(token=token, public_url=str(s.get("public_url") or "").rstrip("/"), max_body=int(mb * (1 << 20)))
+
+
+def pairing_link(remote: Remote) -> str:
+    """What the iPad opens once: the token in the fragment, which browsers never send to any server."""
+    base = remote.public_url or "http://127.0.0.1"
+    return f"{base}/pair#token={remote.token}"
+
+
+def _host_name(header: str) -> str:
+    """The host of a Host header, with or without a port, IPv6 in brackets ("[::1]:4173" -> "::1")."""
+    return (urlparse("//" + (header or "")).hostname or "").strip("[]").lower()
 
 
 _HEADER_CTL = re.compile(r"[\x00-\x1f\x7f]")
@@ -54,6 +116,17 @@ def _feature_kinds() -> list:
     return list(dict.fromkeys(list(modelling.KINDS) + list(getattr(modelling, "EXTRA_KINDS", ()))))
 
 
+def _healthz(st, remote) -> dict:
+    """GET /healthz: what deploy.sh and the pairing screen read (docs/plans/ipad/02-engine-remote.md §2.3)."""
+    from . import shown_version
+    out = {"ok": True, "version": shown_version(), "remote": bool(remote), "uptime_s": round(time.time() - _STARTED)}
+    try:
+        out["kernel"] = st.kernel.status()
+    except Exception:  # noqa: BLE001 - a Studio without a kernel pool (a test stand-in)
+        pass
+    return out
+
+
 def _attachment(name: str) -> str:
     """A Content-Disposition value for a download: an ASCII fallback name plus the exact name, percent-encoded."""
     name = _HEADER_CTL.sub("", str(name))
@@ -79,9 +152,13 @@ def _log_error(root, method: str, path: str, exc: BaseException) -> None:
         pass
 
 
-def make_handler(st: Studio):
+def make_handler(st: Studio, remote: Remote | None = None):
     from . import chat as chat_mod
     from .setup import mcp_command
+    # remote mode's rate limit: failed authentications per peer (X-Forwarded-For's first address when a TLS edge
+    # sets it, else the socket peer), kept for a minute
+    auth_failures: dict[str, list[float]] = {}
+    auth_lock = threading.Lock()
     if not hasattr(st, "chat"):
         st.chat = chat_mod.Chat(st.cfg, st.root, mcp_command())
         from .conversations import migrate_once           # once per data folder: designs for older conversations
@@ -110,10 +187,12 @@ def make_handler(st: Studio):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            if not (extra and "Cache-Control" in extra):
+                self.send_header("Cache-Control", "no-store")
             for k, v in (extra or {}).items():
                 self.send_header(k, _HEADER_CTL.sub("", str(v)))     # no CR/LF: a value can never start a new header
             self.end_headers()
+            self._status = code
             self.wfile.write(body)
 
         def _json(self, obj, code=200):
@@ -121,8 +200,10 @@ def make_handler(st: Studio):
 
         def _body(self):
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 300_000_000:
-                raise StudioError("Upload too large.")
+            cap = remote.max_body if remote else 300_000_000
+            if n > cap:
+                raise StudioError(f"Upload too large: {n / (1 << 20):.0f} MB; the limit here is {cap / (1 << 20):.0f} MB.",
+                                  status=413)
             raw = self.rfile.read(n) if n else b""
             if self.headers.get("Content-Type", "").startswith("application/json"):
                 try:
@@ -131,18 +212,107 @@ def make_handler(st: Studio):
                     raise StudioError("Malformed request.")
             return raw
 
-        def _guard(self, fn):
-            try:
-                host = (self.headers.get("Host") or "").split(":")[0]
-                if host not in ("127.0.0.1", "localhost", "[::1]"):
-                    return self._json({"error": {"message": "Form Studio only answers on loopback."}}, 403)
-                origin = self.headers.get("Origin")
-                if origin and origin != "null" and urlparse(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
+        # -- remote mode: who is asking (docs/plans/ipad/02-engine-remote.md §2.2) --------------------------
+        def _peer(self) -> str:
+            fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            return fwd or (self.client_address[0] if self.client_address else "?")
+
+        def _bearer(self, cookie_too=True) -> str:
+            """The token a request carries: Authorization: Bearer, else the session cookie."""
+            h = self.headers.get("Authorization") or ""
+            if h[:7].lower() == "bearer ":
+                return h[7:].strip()
+            if cookie_too:
+                for part in (self.headers.get("Cookie") or "").split(";"):
+                    k, _, v = part.strip().partition("=")
+                    if k == _COOKIE:
+                        return v.strip()
+            return ""
+
+        def _refuse(self, code, error_code, message, hint="", extra=None):
+            error = {"code": error_code, "message": message}
+            if hint:
+                error["hint"] = hint
+            self._send(code, json.dumps({"error": error}).encode(), "application/json", extra)
+
+        def _too_many_failures(self) -> bool:
+            now = time.time()
+            with auth_lock:
+                recent = [t for t in auth_failures.get(self._peer(), []) if now - t < 60]
+                auth_failures[self._peer()] = recent
+                return len(recent) >= (remote.failures_per_minute if remote else 10)
+
+        def _note_failure(self):
+            with auth_lock:
+                auth_failures.setdefault(self._peer(), []).append(time.time())
+
+        def _authenticate(self) -> bool:
+            """True to go on; False when the request was answered (401, 429). Static files, /healthz and the two
+            pairing routes carry no design data and need none."""
+            path = urlparse(self.path).path
+            if not remote or path == "/healthz" or not path.startswith("/api/") \
+                    or path in ("/api/pair", "/api/unpair"):
+                return True
+            if self._too_many_failures():
+                self._refuse(429, "too_many_failures", "Too many failed pairings from this address; try again in a minute.")
+                return False
+            given = self._bearer()
+            if not given or not hmac.compare_digest(given.encode(), remote.token.encode()):
+                self._note_failure()
+                self._refuse(401, "unauthorized", "A bearer token is required: pair this device first.",
+                             "Open the engine's pairing link (form serve --print-token prints it).",
+                             extra={"WWW-Authenticate": 'Bearer realm="form"'})
+                return False
+            return True
+
+        def _check_host_origin(self) -> bool:
+            """True to go on. The engine answers loopback always; in remote mode also its own public origin, and
+            nothing else: another website must never drive it, and a rebound name must never reach it (as http_api)."""
+            host = _host_name(self.headers.get("Host") or "")
+            allowed = set(_LOOPBACK_HOSTS)
+            if remote and remote.public_host:
+                allowed.add(remote.public_host.lower())
+            if host not in allowed and not (remote and not remote.public_url):
+                if not remote:
+                    self._refuse(403, "bad_host", "Form Studio only answers on loopback.")    # today's words
+                    return False
+                where = remote.public_origin if remote and remote.public_origin else "http://127.0.0.1"
+                self._refuse(403, "bad_host", "Form Studio does not answer this address.", f"Open it at {where}")
+                return False
+            origin = self.headers.get("Origin")
+            if origin and origin != "null":
+                oname = _host_name(urlparse(origin).netloc)
+                ok = oname in _LOOPBACK_HOSTS or (remote and (origin.rstrip("/") == remote.public_origin
+                                                                or (not remote.public_url and oname == host)))
+                if not ok:
                     # a web page in a browser can reach loopback too; only Form Studio's own pages may call the engine
-                    return self._json({"error": {"message": "Form Studio does not answer other websites."}}, 403)
+                    self._refuse(403, "bad_origin", "Form Studio does not answer other websites.")
+                    return False
+            return True
+
+        def _access(self, t0):
+            """Remote mode's one line per request: peer, method, path without its query (queries carry names), status, ms.
+            FORM_ACCESS_LOG=0 silences it (tests)."""
+            if not remote or os.environ.get("FORM_ACCESS_LOG", "1") == "0":
+                return
+            print(f"{self._peer()} {self.command} {urlparse(self.path).path} {getattr(self, '_status', '?')} "
+                  f"{(time.perf_counter() - t0) * 1000:.0f} ms", file=sys.stderr, flush=True)
+
+        def _guard(self, fn):
+            t0 = time.perf_counter()
+            try:
+                if not self._check_host_origin():
+                    return
+                if remote and _APPROVE_PATH.search(urlparse(self.path).path):
+                    return self._refuse(403, "forbidden",
+                                        "A release is approved on this computer's own screen, never over the network.")
+                if not self._authenticate():
+                    return
                 fn()
+                self._access(t0)
             except StudioError as e:
                 self._json({"error": e.public()}, e.status)
+                self._access(t0)
             except ConnectionError:              # the page went away mid-answer (a broken pipe, a reset; on Windows
                 pass                             # also WinError 10053, ConnectionAbortedError): nobody to answer
             except Exception as e:
@@ -164,6 +334,8 @@ def make_handler(st: Studio):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             path = u.path
+            if path == "/healthz":                         # liveness and version, no token (as form/http_api.py)
+                return self._json(_healthz(st, remote))
             if not path.startswith("/api/"):
                 return self._static(path)
             if path == "/api/activity":
@@ -700,6 +872,33 @@ def make_handler(st: Studio):
             st.activity(job.project, "chat", msg[:200], by="you")
             return self._json({"id": job.id, "conversation": job.conversation, "meta": st.chat.store.meta(job.conversation)})
 
+        def _session_cookie(self, token: str) -> str:
+            parts = [f"{_COOKIE}={token}", "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=31536000"]
+            if remote and remote.secure_cookie:
+                parts.append("Secure")
+            return "; ".join(parts)
+
+        def _pair(self):
+            """POST /api/pair with the bearer: the device keeps a session cookie, so a link it taps (a download)
+            authenticates itself (docs/plans/ipad/02-engine-remote.md §2.4). The cookie is the token: SameSite=Strict
+            and the Origin check are the CSRF story (07-security-privacy.md §2)."""
+            if not remote:
+                raise StudioError("Pairing is for an engine started with [server] allow_remote.", status=404)
+            given = self._bearer(cookie_too=False)
+            if not given or not hmac.compare_digest(given.encode(), remote.token.encode()):
+                self._note_failure()
+                return self._refuse(401, "unauthorized", "This pairing link is not valid for this engine.",
+                                    "On the engine: form serve --print-token",
+                                    extra={"WWW-Authenticate": 'Bearer realm="form"'})
+            from . import shown_version
+            self._send(200, json.dumps({"ok": True, "version": shown_version(), "hint": remote.token[:4] + "…",
+                                        "public_url": remote.public_url}).encode(),
+                       "application/json", {"Set-Cookie": self._session_cookie(remote.token)})
+
+        def _unpair(self):
+            self._send(200, b'{"ok": true}', "application/json",
+                       {"Set-Cookie": f"{_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
+
         def _static(self, path):
             rel = "index.html" if path in ("/", "") else path.lstrip("/")
             f = (WEB / rel).resolve()
@@ -708,12 +907,21 @@ def make_handler(st: Studio):
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             if f.suffix == ".js":
                 ctype = "text/javascript"
-            self._send(200, f.read_bytes(), ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
+            extra = {"Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY"}
+            if f.name == "sw.js" or f.suffix == ".webmanifest":
+                extra["Cache-Control"] = "no-cache"       # the service worker is revalidated on every launch (module D)
+            elif f.parent.name == "vendor":
+                extra["Cache-Control"] = "max-age=3600"   # vendored libraries: an hour, never longer
+            self._send(200, f.read_bytes(), ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""), extra)
 
         # -- POST ----------------------------------------------------------
         def _post(self):
             path = urlparse(self.path).path
             body = self._body()
+            if path == "/api/pair":
+                return self._pair()
+            if path == "/api/unpair":
+                return self._unpair()
             if path == "/api/projects":
                 p = st.create(body.get("name", ""), body.get("recipe", ""), body.get("brief", ""), body.get("values"),
                               purpose=body.get("purpose"), process=body.get("process"))
@@ -1330,7 +1538,7 @@ def start_bench(st: Studio, tries: int = 10) -> dict:
     for p in range(port, port + tries):
         url = f"http://{host}:{p}"
         try:
-            httpd = EngineServer((host, p), make_handler(st))
+            httpd = EngineServer((host, p), make_handler(st))      # the MCP server's bench is loopback: never remote
         except OSError:
             if _is_form(url, str(st.root)):
                 return {"url": url, "shared": True}
@@ -1360,13 +1568,15 @@ def serve(cfg=None):
     from .capabilities import migrate_safely
     migrate_safely(cfg)                                  # once: people who already print keep printing
     st = Studio(cfg)
+    remote = remote_from_config(cfg)                      # [server] allow_remote: docs/plans/ipad/02-engine-remote.md
     host, port = cfg["server"]["host"], int(cfg["server"]["port"])
-    if host not in ("127.0.0.1", "localhost", "::1"):
-        raise SystemExit("Form Studio binds to loopback only. Set [server].host to 127.0.0.1.")
+    if host not in ("127.0.0.1", "localhost", "::1") and not remote:
+        raise SystemExit("Form Studio binds to loopback only. Set [server].host to 127.0.0.1, or [server] "
+                         "allow_remote = true to answer a network.")
     httpd = None
     for p_try in range(port, port + 10):                 # a busy port is not a reason to fail
         try:
-            httpd = EngineServer((host, p_try), make_handler(st))
+            httpd = EngineServer((host, p_try), make_handler(st, remote))
             port = p_try
             break
         except OSError:
@@ -1381,7 +1591,18 @@ def serve(cfg=None):
     threading.Thread(target=lambda: _quiet(st.kernel_id), daemon=True).start()
     from . import backup
     backup.start_scheduler(st)                         # [backup] enabled: on its schedule while this runs
-    print(f"Form Studio → http://{host}:{port}   (data: {cfg['data']['dir']})", flush=True)
+    from . import shown_version
+    print(f"Form Studio {shown_version()} → http://{host}:{port}   (data: {cfg['data']['dir']})", flush=True)
+    if remote:
+        from . import http_api
+        print(f"Remote mode on: public {remote.public_url or 'any address that reaches this bind'}; "
+              f"token file {http_api.token_path(Path(str(cfg['data']['dir'])))}", flush=True)
+        if not remote.public_url:
+            print("Note: no [server] public_url, so any Host is answered: fine behind a TLS edge on loopback, not on 0.0.0.0.",
+                  flush=True)
+        if not remote.secure_cookie:
+            print("Note: public_url is not https: the session cookie goes without Secure.", flush=True)
+        print("Pair a device with: form serve --print-token", flush=True)
     _open(f"http://{host}:{port}", cfg)
     try:
         httpd.serve_forever()

@@ -1,0 +1,204 @@
+"""Remote mode of the engine's HTTP server (docs/plans/ipad/02-engine-remote.md).
+
+A Studio in a scratch data folder, two EngineServers on port 0: one made with a Remote, one without (today's behaviour,
+which the desktop app always gets). Every request sets its own Host header. Nothing here touches the owner's data.
+"""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from form import config, server  # noqa: E402
+from test_studio import make_studio  # noqa: E402
+
+TOKEN = "t" * 43                      # what secrets.token_urlsafe(32) is long
+
+
+class RemoteMode(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import os
+        os.environ["FORM_ACCESS_LOG"] = "0"             # the per-request access line stays in the journal, not the test log
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.st = make_studio(Path(cls.tmp.name) / "data")
+        cls.remote = server.Remote(token=TOKEN, public_url="https://formstudio.local:8443", max_body=4096,
+                                   failures_per_minute=3)
+        cls.srv = server.EngineServer(("127.0.0.1", 0), server.make_handler(cls.st, cls.remote))
+        cls.plain = server.EngineServer(("127.0.0.1", 0), server.make_handler(cls.st))
+        for s in (cls.srv, cls.plain):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        for s in (cls.srv, cls.plain):
+            s.shutdown()
+            s.server_close()
+        try:
+            cls.st.kernel.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        cls.tmp.cleanup()
+
+    @staticmethod
+    def req(srv, method, path, body=None, headers=None, host="127.0.0.1"):
+        conn = HTTPConnection(*srv.server_address, timeout=20)
+        h = {"Host": host} | (headers or {})
+        data = None
+        if body is not None:
+            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            h["Content-Type"] = "application/octet-stream" if isinstance(body, bytes) else "application/json"
+        conn.request(method, path, body=data, headers=h)
+        r = conn.getresponse()
+        raw = r.read()
+        conn.close()
+        try:
+            parsed = json.loads(raw) if raw else None
+        except ValueError:
+            parsed = None
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, parsed if parsed is not None else raw
+
+    def bearer(self, token=TOKEN):
+        return {"Authorization": f"Bearer {token}"}
+
+    # -- today's behaviour, unchanged --------------------------------------------------------------------
+    def test_without_remote_loopback_answers_and_other_hosts_do_not(self):
+        status, _, body = self.req(self.plain, "GET", "/api/studio")
+        self.assertEqual(status, 200, body)
+        status, _, body = self.req(self.plain, "GET", "/api/studio", host="192.168.1.10")
+        self.assertEqual(status, 403)
+        self.assertIn("loopback", body["error"]["message"])
+
+    def test_without_remote_other_websites_are_refused(self):
+        status, _, body = self.req(self.plain, "GET", "/api/studio", headers={"Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
+        self.assertEqual(body["error"]["message"], "Form Studio does not answer other websites.")
+
+    # -- the token -----------------------------------------------------------------------------------------
+    def test_api_needs_the_token(self):
+        status, headers, body = self.req(self.srv, "GET", "/api/studio")
+        self.assertEqual(status, 401)
+        self.assertEqual(body["error"]["code"], "unauthorized")
+        self.assertIn("Bearer", headers.get("www-authenticate", ""))
+
+    def test_the_bearer_token_and_the_cookie_both_pass(self):
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer())
+        self.assertEqual(status, 200, body)
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers={"Cookie": f"form_session={TOKEN}"})
+        self.assertEqual(status, 200, body)
+
+    def test_wrong_tokens_are_counted_and_then_throttled(self):
+        # the counter is per peer (the TLS edge's X-Forwarded-For names it): this peer's failures are its own
+        peer = {"X-Forwarded-For": "10.9.9.9"}
+        for _ in range(3):
+            status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer("x" * 43) | peer)
+            self.assertEqual(status, 401)
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer() | peer)
+        self.assertEqual(status, 429, "the fourth request from a peer with three failures is refused before the token is checked")
+        self.assertEqual(body["error"]["code"], "too_many_failures")
+        # another address is not affected
+        status, _, _ = self.req(self.srv, "GET", "/api/studio", headers=self.bearer() | {"X-Forwarded-For": "10.0.0.9"})
+        self.assertEqual(status, 200)
+
+    # -- Host and Origin in remote mode ------------------------------------------------------------------
+    def test_the_public_origin_is_answered(self):
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer() | {"Origin": "https://formstudio.local:8443"},
+                                   host="formstudio.local:8443")
+        self.assertEqual(status, 200, body)
+
+    def test_other_hosts_and_origins_are_refused(self):
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer(), host="pi.hole")
+        self.assertEqual(status, 403)
+        self.assertEqual(body["error"]["code"], "bad_host")
+        status, _, body = self.req(self.srv, "GET", "/api/studio", headers=self.bearer() | {"Origin": "https://evil.example"},
+                                   host="formstudio.local:8443")
+        self.assertEqual(status, 403)
+        self.assertEqual(body["error"]["code"], "bad_origin")
+
+    def test_host_name_reads_ports_and_brackets(self):
+        self.assertEqual(server._host_name("[::1]:4173"), "::1")
+        self.assertEqual(server._host_name("formstudio.local:8443"), "formstudio.local")
+        self.assertEqual(server._host_name("127.0.0.1"), "127.0.0.1")
+
+    # -- what needs no token, and what is never allowed ----------------------------------------------------
+    def test_static_files_and_healthz_need_no_token(self):
+        status, headers, body = self.req(self.srv, "GET", "/", host="formstudio.local:8443")
+        self.assertEqual(status, 200)
+        self.assertIn(b"FORM", body)
+        self.assertEqual(headers.get("x-frame-options"), "DENY")
+        self.assertIn("frame-ancestors 'none'", headers.get("content-security-policy", ""))
+        status, _, body = self.req(self.srv, "GET", "/healthz")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"] and body["remote"])
+        self.assertIn("version", body)
+
+    def test_no_route_approves_over_the_network(self):
+        status, _, body = self.req(self.srv, "POST", "/api/projects/some-design/approve", body={"acknowledged": []},
+                                   headers=self.bearer())
+        self.assertEqual(status, 403)
+        self.assertEqual(body["error"]["code"], "forbidden")
+
+    # -- pairing --------------------------------------------------------------------------------------------
+    def test_pairing_sets_the_session_cookie(self):
+        status, headers, body = self.req(self.srv, "POST", "/api/pair", body={}, headers=self.bearer())
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["ok"])
+        cookie = headers.get("set-cookie", "")
+        self.assertIn(f"form_session={TOKEN}", cookie)
+        for part in ("HttpOnly", "SameSite=Strict", "Secure", "Max-Age=31536000"):
+            self.assertIn(part, cookie)
+        status, headers, _ = self.req(self.srv, "POST", "/api/unpair", body={})
+        self.assertEqual(status, 200)
+        self.assertIn("Max-Age=0", headers.get("set-cookie", ""))
+
+    def test_pairing_with_a_wrong_token_sets_no_cookie(self):
+        status, headers, body = self.req(self.srv, "POST", "/api/pair", body={}, headers=self.bearer("nope"))
+        self.assertEqual(status, 401)
+        self.assertNotIn("set-cookie", headers)
+
+    # -- the body cap ----------------------------------------------------------------------------------------
+    def test_bodies_are_capped_in_remote_mode_only(self):
+        big = b"x" * 5000
+        status, _, body = self.req(self.srv, "POST", "/api/import", body=big, headers=self.bearer())
+        self.assertEqual(status, 413)
+        self.assertIn("limit", body["error"]["message"])
+        status, _, _ = self.req(self.plain, "POST", "/api/import", body=big)
+        self.assertNotEqual(status, 413, "loopback keeps the 300 MB cap")
+
+    # -- config ------------------------------------------------------------------------------------------
+    def test_the_config_keys_survive_and_build_a_remote(self):
+        toml = Path(self.tmp.name) / "studio.toml"
+        toml.write_text('[server]\nhost = "0.0.0.0"\nport = 4173\nallow_remote = true\n'
+                        'public_url = "https://formstudio.local:8443/"\nmax_body_mb = 16\n', encoding="utf-8")
+        user, problem = config.read_file(toml)
+        self.assertIsNone(problem)
+        cfg = {k: dict(v) for k, v in config.DEFAULTS.items()}
+        for section, values in user.items():
+            if section in cfg and isinstance(values, dict):
+                cfg[section].update(values)
+        self.assertTrue(cfg["server"]["allow_remote"])
+        self.assertEqual(cfg["server"]["max_body_mb"], 16)
+        cfg["data"]["dir"] = str(Path(self.tmp.name) / "data")
+        remote = server.remote_from_config(cfg)
+        self.assertIsNotNone(remote)
+        self.assertEqual(remote.public_url, "https://formstudio.local:8443")
+        self.assertEqual(remote.max_body, 16 << 20)
+        self.assertTrue((Path(cfg["data"]["dir"]) / "http_api_token").is_file(), "one token per install, beside the data")
+        self.assertIsNone(server.remote_from_config({**cfg, "server": {"allow_remote": False}}))
+
+    def test_a_non_loopback_bind_needs_remote_mode(self):
+        cfg = {k: dict(v) for k, v in config.DEFAULTS.items()}
+        cfg["data"]["dir"] = str(Path(self.tmp.name) / "data")
+        cfg["server"]["host"] = "0.0.0.0"
+        with self.assertRaises(SystemExit):
+            server.serve(cfg)
+
+
+if __name__ == "__main__":
+    unittest.main()

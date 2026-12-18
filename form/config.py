@@ -39,7 +39,10 @@ DEFAULTS = {
     # capabilities: what Form Studio is set up for (form/capabilities.py), chosen in the launcher and in Settings ›
     # Set up for. Unset: parametric CAD, mechanical parts and mesh to CAD. 3D printing ("print") is opt-in.
     "general": {"new_designs": "model"},  # a new design is a 3D model unless said (form/purpose.py default)
-    "server": {"host": "127.0.0.1", "port": 4173},
+    # allow_remote (docs/plans/ipad/02-engine-remote.md): true, and the engine answers a network: every /api request
+    # carries the bearer token (form/http_api.py's, <data>/http_api_token) or the session cookie, Host and Origin may
+    # name public_url ("" = any, bring-up only), bodies are capped at max_body_mb, and no route approves a release.
+    "server": {"host": "127.0.0.1", "port": 4173, "allow_remote": False, "public_url": "", "max_body_mb": 64},
     "data": {"dir": "~/FORM"},
     # slicer/machine/process/filament: the default printer (form/printers.py); empty = the slicer's own selection.
     "printer": {"name": "Bambu Lab A1 mini", "envelope_mm": [180, 180, 180], "plate_margin_mm": 2.0,

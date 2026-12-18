@@ -433,7 +433,10 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n", 2)[2])
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("app", help="open the desktop app (needs the [app] extra)")
-    sub.add_parser("serve", help="start the bench on loopback")
+    sv = sub.add_parser("serve", help="start the bench on loopback (or, with [server] allow_remote, a network)")
+    sv.add_argument("--allow-remote", action="store_true", help="answer a network: the bearer token is required (docs/plans/ipad/02-engine-remote.md)")
+    sv.add_argument("--public-url", default=None, help="the origin devices open, e.g. https://formstudio.local:8443 (this run only)")
+    sv.add_argument("--print-token", action="store_true", help="print the pairing link and the token, then exit (no server)")
     sub.add_parser("serve-api", help="the local HTTP API: every MCP tool as an endpoint (--port, docs/HTTP_API.md)")
     m = sub.add_parser("mcp", help="MCP server over stdio")
     m.add_argument("--no-bench", action="store_true")
@@ -1028,7 +1031,21 @@ def main(argv=None):
     if a.cmd in (None, "serve"):
         from . import config
         from .server import serve
-        return serve(config.load())
+        cfg = config.load()
+        if getattr(a, "allow_remote", False):
+            cfg["server"]["allow_remote"] = True
+        if getattr(a, "public_url", None) is not None:
+            cfg["server"]["public_url"] = a.public_url.rstrip("/")
+        if getattr(a, "print_token", False):
+            from pathlib import Path
+            from . import http_api
+            from .server import remote_from_config
+            cfg["server"]["allow_remote"] = True
+            remote = remote_from_config(cfg)
+            print(f"token: {remote.token}")
+            print(f"pair:  {remote.public_url or 'http://127.0.0.1'}/pair#token={remote.token}")
+            return 0
+        return serve(cfg)
     if a.cmd == "mcp":
         from .mcp_server import main as mcp_main
         return mcp_main(["--no-bench"] if a.no_bench else [])
