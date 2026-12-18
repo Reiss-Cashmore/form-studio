@@ -10,13 +10,14 @@ an iPad; Xcode 27.3 on a temporary Mac (macOS 26.6.1, Apple M3 Max) for the one-
 | 0 · Local proof on the Mac | **pass** | `swiftc -typecheck -warnings-as-errors` against the macOS SDK; `xcodebuild build` and `archive` for `generic/platform=iOS` unsigned against the iOS 27.3 SDK: `BUILD SUCCEEDED`, `ARCHIVE SUCCEEDED`; the bundle: arm64, `com.neurio.formstudio`, "Form Studio", both usage strings, `ITSAppUsesNonExemptEncryption` false, the icon in `Assets.car`. Two bugs found this way: the project's own version defaults outranked the script's xcconfig (`0.0.0 (1)` → fixed, `1.2.1 (457)`); see line 1 for the second |
 | 1 · The cloud build | **pass** | Xcode Cloud run 1 failed in 36 s: "Project FormShell.xcodeproj does not exist at shell/FormShell.xcodeproj" — the script sat at the repository root; Apple's rule is a `ci_scripts` directory **beside the project**. Moved to `shell/ci_scripts/` (`f68d38c7`). Run 2 succeeded (plain build, no archive: the default workflow has Archive off). Run 3 succeeded with **Archive - iOS** enabled, Platform iOS, Distribution Preparation "TestFlight (Internal Testing Only)"; the artifacts list `FormShell.xcarchive`. Build number: from the run's artifacts page (not copied here yet) |
 | 2 · Signing and upload | **signing pass**; upload: see line 3 | The archive action signed with the team's cloud-managed certificate (YFBXK6KCL6); the upload happens in the TestFlight post-action |
-| 3 · TestFlight internal | pending | The post-action "TestFlight Internal Testing - iOS" with Artifact "Archive - iOS": after the next run, the build appears in App Store Connect › TestFlight once processed (10–30 min) |
-| 4 · On the iPad | pending | Install from the TestFlight app; launch; Server sheet → the engine's URL; the Local Network prompt once for a `.local` host |
-| 5 · ATS | pending | `https://formstudio.local:8443` with the private CA (module C not yet set up), or any HTTPS page for the pipeline alone |
+| 3 · TestFlight internal | **pass** | The TestFlight post-action uploaded the archive; the build installed on the iPad from the TestFlight app (internal tester: the Account Holder). Build number shown in TestFlight: to be copied from App Store Connect |
+| 4 · On the iPad | **pass** (launch) | The app runs on the owner's iPad from TestFlight (2026-12-18). The Server sheet's URL and the Local Network prompt are checked against the Pi's engine once module C is up |
+| 5 · ATS | pending | `https://formstudio.local:8443` with the private CA (module C not yet set up); until then the shell shows its own "not answering" page for that address, as designed |
 
 Workflow facts learned (now in `11-native-shell.md` §3.4): the artifact dropdown of a distribution post-action lists
 archives from **completed** builds, so the first archive run must precede adding the post-action; "Notarize" is a
-macOS concept and does not apply; the editor defaults new actions to macOS — set Platform iOS on each.
+macOS concept and does not apply; the editor defaults new actions to macOS — set Platform iOS on each. The TestFlight
+build expires after 90 days (April 2027): re-run the workflow before then (`11-native-shell.md` §3.5).
 
 ## Later modules
 
