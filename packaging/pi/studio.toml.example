@@ -1,0 +1,42 @@
+# Form Studio on a Raspberry Pi 5: the engine headless, PrusaSlicer from Debian trixie's apt package (2.9.2, arm64).
+# setup.sh copies this to ~/.config/form-studio/studio.toml and never overwrites one that exists.
+#
+# From a source checkout, the checkout's own studio.toml would win over this file (form/config.py: $FORM_CONFIG,
+# then the checkout, then ~/.config), so name it in every command and in the shell:
+#   export FORM_CONFIG=~/.config/form-studio/studio.toml
+
+[server]
+host = "127.0.0.1"      # loopback until the engine has a remote mode (packaging/pi/README.md, phase 1); ssh tunnel meanwhile
+port = 4173
+
+[data]
+dir = "~/FORM"          # on the NVMe or USB SSD, never the SD card
+
+[printer]
+# What the checks use. form setup --check says when this differs from the slicer's machine preset and offers the fix.
+name = "Prusa MK4S 0.4 nozzle"
+envelope_mm = [250, 210, 220]      # MK4/MK4S 250x210x220 · MK3S+ 250x210x210 · Mini+ 180x180x180 · Core One 250x220x270
+
+[slicer]
+kind = "prusa"
+timeout_s = 1800        # the desktop default is 600; a Pi 5 slices several times slower (an estimate: the bench decides)
+
+[slicer.prusa]
+app = "/usr/bin/prusa-slicer"      # the adapter finds the shipped bundles beside it (/usr/share/PrusaSlicer/profiles).
+                                    # If a slice fails for want of a display: ~/.local/bin/prusa-slicer-cli (Xvfb)
+config_dir = "~/.config/PrusaSlicer"
+# The three presets, by their names in the vendor bundle. "auto" follows PrusaSlicer's own selection, which lives in a
+# PrusaSlicer.ini that only the program writes, so on a headless Pi they are set here. List the names with:
+#   grep -E '^\[(printer|print|filament):' /usr/share/PrusaSlicer/profiles/PrusaResearch.ini | grep -i mk4s
+machine = "Prusa MK4S 0.4 nozzle"
+process = "0.20mm QUALITY @MK4S"
+filament = "Prusament PLA @MK4S 0.4"
+
+[chat]
+cli = "claude"          # the agent runs on the Pi (Node.js arm64); its key lives in the Pi's home
+
+[bench]
+auto_open = false       # no browser on a headless Pi
+
+# Worker count and memory budget are environment variables, not settings: FORM_KERNEL_WORKERS (default: one per core
+# pair, up to 4; two on a Pi 5) and FORM_KERNEL_WORKER_MB (default 3072). load() keeps no [kernel] section here.

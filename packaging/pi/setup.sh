@@ -1,0 +1,187 @@
+#!/bin/sh
+# Form Studio on a Raspberry Pi 5 (aarch64, Debian trixie): the engine headless, PrusaSlicer from apt. The runbook is
+# packaging/pi/README.md.
+#
+#   packaging/pi/setup.sh --check          # report what is missing; install nothing
+#   packaging/pi/setup.sh                  # ask before each step that installs something
+#   packaging/pi/setup.sh --yes            # no prompts (FORM_YES=1 is the same)
+#   FORM_DIR=~/form-studio FORM_SOURCE=<git url> packaging/pi/setup.sh   # clone first into FORM_DIR (default: this checkout)
+#   FORM_DATA=~/FORM FORM_PORT=4173 packaging/pi/setup.sh                # what goes into studio.toml
+#
+# Steps: the apt packages (git, curl, build-essential, xvfb, prusa-slicer and the system libraries OCP links), uv, the
+# checkout's .venv (what run.sh does), the native ports when Rust is there, the Xvfb wrapper for PrusaSlicer, the
+# PrusaSlicer bundles Debian ships seeded into ~/.config/PrusaSlicer/vendor (the adapter reads that folder first, so
+# presets resolve without the program ever being opened), ~/.config/form-studio/studio.toml from studio.toml.example
+# (never over one that exists), a systemd user unit, then `form setup --check` so you see what the app would.
+# It never runs a fix from `form setup`, never uses sudo without saying so, and is for aarch64 machines only
+# (install.sh is for the others).
+set -eu
+
+cd "$(dirname "$0")/../.."
+SELF=$PWD/packaging/pi
+CHECK=0
+YES=${FORM_YES:-0}
+for a in "$@"; do
+  case "$a" in
+    --check) CHECK=1 ;;
+    --yes|-y) YES=1 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "setup.sh: unknown option $a (--check, --yes)" >&2; exit 2 ;;
+  esac
+done
+FORM_DIR=${FORM_DIR:-$PWD}
+FORM_DATA=${FORM_DATA:-$HOME/FORM}
+FORM_PORT=${FORM_PORT:-4173}
+case "$FORM_DIR" in "~/"*) FORM_DIR=$HOME/${FORM_DIR#~/} ;; esac
+case "$FORM_DATA" in "~/"*) FORM_DATA=$HOME/${FORM_DATA#~/} ;; esac
+
+bold() { printf '\033[1m%s\033[0m\n' "$1"; }
+has_tty() { (exec </dev/tty) 2>/dev/null; }
+ask() {  # ask "question" -> 0 for yes; reads the terminal even when piped
+  if [ "$YES" = 1 ]; then return 0; fi
+  printf '%s [Y/n] ' "$1"
+  if has_tty; then read -r a </dev/tty || a=""; else a="n"; echo "n (no terminal: --yes or FORM_YES=1 to say yes)"; fi
+  case "$a" in n|N|no|No) return 1 ;; *) return 0 ;; esac
+}
+need() { if [ "$CHECK" = 1 ]; then bold "missing: $1"; fi; }
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+
+# ---------------------------------------------------------------- the machine
+arch=$(uname -m)
+if [ "$arch" != aarch64 ]; then
+  echo "setup.sh is for a Raspberry Pi 5 (Linux aarch64); this machine reports $arch. Use install.sh." >&2
+  exit 1
+fi
+if [ -r /etc/os-release ]; then . /etc/os-release; fi
+case "${VERSION_CODENAME:-}" in
+  trixie) ;;
+  "") echo "Note: could not read /etc/os-release. PrusaSlicer 2.9.2 is in Debian trixie (Raspberry Pi OS trixie); bookworm has 2.5.0." >&2 ;;
+  *) echo "Note: $PRETTY_NAME. PrusaSlicer from apt is 2.9.2 on trixie, 2.5.0 on ${VERSION_CODENAME}; older ones may not slice every recipe." >&2 ;;
+esac
+mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
+if [ "$mem_mb" -gt 0 ] && [ "$mem_mb" -lt 15000 ]; then
+  echo "Note: ${mem_mb} MB RAM. The unit file sets FORM_KERNEL_WORKER_MB=1536 (two workers); add 2 GB of zram (apt install zram-tools), and stop the service while the whole test suite runs." >&2
+fi
+
+# ---------------------------------------------------------------- apt packages
+PKGS="git curl build-essential xvfb prusa-slicer libgl1 libegl1 libxrender1 libxext6 libxi6 libsm6"
+missing=""
+for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
+if [ -n "$missing" ]; then
+  need "apt install:$missing"
+  if [ "$CHECK" = 0 ] && ask "Install$missing with apt (uses sudo)?"; then
+    sudo apt-get update -q
+    # shellcheck disable=SC2086
+    sudo apt-get install -y -q --no-install-recommends $missing
+  fi
+fi
+
+# ---------------------------------------------------------------- uv
+if ! command -v uv >/dev/null 2>&1; then
+  need "uv (installs Python 3.12 for this machine)"
+  if [ "$CHECK" = 0 ] && ask "Install uv from https://astral.sh/uv?"; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+  fi
+fi
+
+# ---------------------------------------------------------------- the source
+if [ ! -f "$FORM_DIR/run.sh" ]; then
+  need "a Form Studio checkout in $FORM_DIR (FORM_SOURCE=<git url>)"
+  if [ "$CHECK" = 0 ] && ask "Clone ${FORM_SOURCE:-?} into $FORM_DIR?"; then
+    git clone "${FORM_SOURCE:?Set FORM_SOURCE to a git url}" "$FORM_DIR"
+  fi
+fi
+cd "$FORM_DIR" 2>/dev/null || { echo "No checkout in $FORM_DIR; run again without --check (FORM_SOURCE=<git url> to clone)." >&2; exit 1; }
+if [ ! -f run.sh ]; then
+  echo "No Form Studio checkout in $FORM_DIR (no run.sh)." >&2
+  exit 1
+fi
+
+# ---------------------------------------------------------------- the environment (what run.sh does)
+if [ ! -x .venv/bin/python ]; then
+  need ".venv: uv venv --python 3.12, requirements.lock and the package (about 300 MB of wheels, the CAD kernel most of it)"
+  if [ "$CHECK" = 0 ] && command -v uv >/dev/null 2>&1 && ask "Create it now?"; then
+    uv venv --python 3.12 .venv
+    uv pip install --quiet --python .venv/bin/python -r requirements.lock
+    uv pip install --quiet --python .venv/bin/python --no-deps -e .
+  fi
+fi
+
+# ---------------------------------------------------------------- the native ports (optional)
+if ! command -v cargo >/dev/null 2>&1; then
+  need "Rust (optional): the native ports in .fast/ports; the Python fallback runs without them, slower"
+  if [ "$CHECK" = 0 ] && ask "Install Rust from https://sh.rustup.rs and build the ports?"; then
+    curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+    export PATH="$HOME/.cargo/bin:$PATH"
+  fi
+fi
+if [ -x .venv/bin/python ] && command -v cargo >/dev/null 2>&1 && [ -d .fast/ports ]; then
+  bold "Native ports"
+  .venv/bin/python scripts/build_native.py            # builds what it can, never fails the caller
+  .venv/bin/python scripts/build_native.py --check    # says which are in use
+fi
+
+# ---------------------------------------------------------------- PrusaSlicer: wrapper and bundles
+PROFILES=/usr/share/PrusaSlicer/profiles
+VENDOR=$HOME/.config/PrusaSlicer/vendor
+if [ -x /usr/bin/prusa-slicer ] && [ -d "$PROFILES" ]; then
+  if [ ! -x "$HOME/.local/bin/prusa-slicer-cli" ]; then
+    need "~/.local/bin/prusa-slicer-cli (Xvfb wrapper, for if the CLI wants a display)"
+    if [ "$CHECK" = 0 ] && ask "Install it?"; then
+      mkdir -p "$HOME/.local/bin" && cp "$SELF/prusa-slicer-cli.sh" "$HOME/.local/bin/prusa-slicer-cli" && chmod +x "$HOME/.local/bin/prusa-slicer-cli"
+    fi
+  fi
+  if ! ls "$VENDOR"/*.ini >/dev/null 2>&1; then
+    need "PrusaSlicer's bundles in $VENDOR (from $PROFILES, so presets resolve headless and through the wrapper)"
+    if [ "$CHECK" = 0 ] && ask "Copy them there?"; then
+      mkdir -p "$VENDOR" && cp "$PROFILES"/*.ini "$VENDOR/"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------- studio.toml
+CONF=$HOME/.config/form-studio/studio.toml
+if [ ! -f "$CONF" ]; then
+  need "$CONF (from packaging/pi/studio.toml.example; edit [printer] and the [slicer.prusa] presets after)"
+  if [ "$CHECK" = 0 ] && ask "Write it?"; then
+    mkdir -p "$(dirname "$CONF")"
+    tmp=$(mktemp) && sed -e "s|^dir = \"~/FORM\"|dir = \"$FORM_DATA\"|" -e "s|^port = 4173|port = $FORM_PORT|" "$SELF/studio.toml.example" > "$tmp" \
+      && mv "$tmp" "$CONF"
+  fi
+fi
+# From a source checkout the checkout's own studio.toml would win over the person's (form/config.py): name it.
+export FORM_CONFIG=$CONF
+
+# ---------------------------------------------------------------- the systemd user unit
+UNIT_DIR=$HOME/.config/systemd/user
+if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+  if [ ! -f "$UNIT_DIR/form-studio.service" ]; then
+    need "$UNIT_DIR/form-studio.service (the engine in the background; enable-linger to start it at boot)"
+    if [ "$CHECK" = 0 ] && ask "Install it (not started)?"; then
+      mkdir -p "$UNIT_DIR"
+      tmp=$(mktemp) && sed -e "s|@HOME@|$HOME|g" -e "s|@SRC@|$FORM_DIR|g" "$SELF/form-studio.service" > "$tmp" \
+        && mv "$tmp" "$UNIT_DIR/form-studio.service"
+      systemctl --user daemon-reload
+      echo "  start: systemctl --user start form-studio      log: journalctl --user -u form-studio -f"
+      echo "  at boot: sudo loginctl enable-linger $USER"
+    fi
+  fi
+else
+  echo "Note: no systemd user session here (ssh without one): skip the unit, or run 'loginctl enable-linger $USER' first." >&2
+fi
+
+# ---------------------------------------------------------------- what Form Studio itself says
+if [ "$CHECK" = 1 ]; then
+  exit 0
+fi
+if [ -x .venv/bin/python ]; then
+  bold "Form Studio's own check"
+  .venv/bin/python -m form setup --check || true
+fi
+bold "Next"
+echo "  edit $CONF: [printer], and the three [slicer.prusa] preset names"
+echo "    grep -E '^\\[(printer|print|filament):' $PROFILES/PrusaResearch.ini | grep -i <your printer>"
+echo "  export FORM_CONFIG=$CONF"
+echo "  .venv/bin/python -m form serve                                        # http://127.0.0.1:$FORM_PORT on the Pi"
+echo "  ssh -N -L $FORM_PORT:127.0.0.1:$FORM_PORT $USER@<pi>                  # from a laptop, then http://127.0.0.1:$FORM_PORT"
+echo "  .venv/bin/python scripts/ci/bench.py run --out bench.json --skip-app  # the numbers that set the timeouts"

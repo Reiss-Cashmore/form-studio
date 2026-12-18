@@ -1,0 +1,128 @@
+# Form Studio on a Raspberry Pi 5, used from an iPad on the LAN
+
+The engine runs headless on the Pi (arm64 Linux): the CAD kernel, the checks, the slicer (PrusaSlicer from Debian),
+the agent. The iPad is a client over the local network. This folder is **phase 0** of that plan: the Pi set up,
+measured, and reachable through an ssh tunnel, with no change to the engine.
+
+```
+iPad (Safari)  ── LAN ──►  (phase 1: a remote mode for form/server.py, TLS in front)
+laptop (browser) ─ ssh ─►  Pi 5: form serve ─► kernel workers (OCCT) ─┐
+                                   │                                ├► ~/FORM (data, on the SSD)
+                                   └► PrusaSlicer CLI (apt, arm64) ──┘
+```
+
+What was checked when this was written (December 2026) and what is an estimate:
+
+| Fact | Status |
+|---|---|
+| Every native package in `requirements.lock` has a Linux aarch64 wheel at the pinned version (OCP, numpy, scipy, scikit-learn, manifold3d, pypdfium2, pydantic-core, cryptography, pillow) | verified on PyPI |
+| `lib3mf` has no aarch64 wheel (build123d's 3MF writer) | verified; build it from source, or no 3MF |
+| Debian trixie's `prusa-slicer` is 2.9.2 for arm64 and ships `/usr/share/PrusaSlicer/profiles`, which `shipped_dirs()` finds from `/usr/bin/prusa-slicer` | verified (Debian file list, `form/adapters/common.py`) |
+| A Pi 5 is several times slower single-threaded than the machines the kernel budgets were tuned on | estimate: `scripts/ci/bench.py` on the Pi is the measurement |
+| PrusaSlicer's CLI slices without a display | unverified: try it; fall back to the Xvfb wrapper |
+
+## The Pi
+
+- Raspberry Pi 5, **8 GB**, active cooler, 27 W PSU. Two kernel workers on four cores (the engine's default) with a
+  1536 MB budget each instead of 3072 (`FORM_KERNEL_WORKER_MB`, `form/kernel.py:734`; the unit file sets it), which
+  leaves room for the slicer (1–2 GB) and the agent (about 1 GB). Add 2 GB of zram (`apt install zram-tools`) as a
+  cushion; set `FORM_KERNEL_WORKERS=1` if the kernel trace shows a worker near its budget while a slice runs; stop
+  the service while the whole test suite runs. (Environment variables: `load()` keeps no `[kernel]` section.)
+- Raspberry Pi OS **64-bit trixie** (PrusaSlicer 2.9.2; bookworm has 2.5.0). Boot from NVMe or a USB SSD if you can;
+  otherwise keep `data/` on one. `~/FORM` fills with STEP, STL, renders and slices, and the SD card is slow and wears.
+- A fixed address or a name: a DHCP reservation, or avahi (`formstudio.local`, Raspberry Pi OS has it on by default).
+
+## 1. Set up
+
+```sh
+git clone <your fork> && cd form-studio
+packaging/pi/setup.sh --check        # what is missing; installs nothing
+packaging/pi/setup.sh                # asks before each step that installs something (--yes for no prompts)
+```
+
+`setup.sh` installs the apt packages (git, curl, build-essential, xvfb, prusa-slicer, the system libraries OCP links),
+uv, the checkout's `.venv` (`run.sh` does the same), the native ports when Rust is there, the config file from
+`studio.toml.example` (never over an existing one), PrusaSlicer's shipped bundles in `~/.config/PrusaSlicer/vendor`
+(so the adapter finds presets without the program ever being opened), an optional systemd **user** unit, and ends with
+`form setup --check`. It never runs a fix from `form setup`, never uses sudo without saying so, and is for aarch64
+only (`install.sh` is for the other machines).
+
+## 2. The config file
+
+`~/.config/form-studio/studio.toml`, from `studio.toml.example`. Two things to know:
+
+- **From a source checkout, name it.** `form/config.py` reads `$FORM_CONFIG`, then `studio.toml` in the checkout,
+  then `~/.config/form-studio/studio.toml`. The checkout's own file would win, so every command on the Pi sets
+  `FORM_CONFIG=~/.config/form-studio/studio.toml` (the unit file does; so should your shell).
+- **The three presets are names from PrusaSlicer's bundle.** `"auto"` follows PrusaSlicer's own selection, which
+  lives in a `PrusaSlicer.ini` that only the program writes. List the names with:
+
+  ```sh
+  grep -E '^\[(printer|print|filament):' /usr/share/PrusaSlicer/profiles/PrusaResearch.ini | grep -i mk4s
+  ```
+
+`[printer] name` and `envelope_mm` are what the checks use; `form setup --check` says when they differ from the
+slicer's machine preset, and offers the fix.
+
+## 3. Run it, and reach it without any engine change
+
+```sh
+export FORM_CONFIG=~/.config/form-studio/studio.toml
+.venv/bin/python -m form serve                 # http://127.0.0.1:4173 on the Pi
+```
+
+or, in the background from login (at boot after `sudo loginctl enable-linger $USER`):
+
+```sh
+systemctl --user start form-studio && journalctl --user -u form-studio -f
+```
+
+The engine binds loopback (`form/server.py` refuses anything else). From a laptop on the LAN, a tunnel is enough
+to use the web page or the desktop app against the Pi today:
+
+```sh
+ssh -N -L 4173:127.0.0.1:4173 pi@formstudio.local      # then http://127.0.0.1:4173 on the laptop
+```
+
+The iPad over the LAN needs the engine's remote mode (phase 1, below); an ssh app with port forwarding works meanwhile.
+
+## 4. Measure
+
+The one number that shapes everything else:
+
+```sh
+.venv/bin/python scripts/ci/bench.py run --out bench.json --skip-app
+```
+
+Per recipe: `geometry_s`, `checks_s`, `slice_s`; and `totals`. Against a dev machine's run of the same command they
+give the multiplier for `FORM_BUILD_TIMEOUT` and `FORM_FEATURE_BUDGET` (the unit file starts at five times the
+quiet-machine numbers), and they say whether slicing stays on the Pi or moves behind a `form.adapters.remote`
+(a day or two: the five adapter functions over HTTP to a machine with Orca/Prusa on x86).
+
+## 5. Not here yet
+
+The plan for everything below, with a deep dive per module and the agent's order of work, is `docs/plans/ipad/`
+(start with its `README.md`).
+
+- **Phase 1, the engine's remote mode** (`form/server.py`): an opt-in non-loopback bind, the bearer token mechanism
+  `form/http_api.py` already has, the origin check against the Pi's own address instead of hardcoded loopback, a body
+  cap off loopback, tests. TLS from Caddy in front (`tls internal`, its root installed on the iPad) once the web page
+  should be a home-screen app; plain HTTP works in Safari until then (`form/web` uses no secure-context API).
+- **Phase 2, the touch pass on `form/web`**: layout, uploads from the Files app, downloads of `outputs/`, the
+  read-only Bench, checks and outputs panels.
+- The compat watch's slicer matrix is for official x86_64 builds; Debian's 2.9.2 is a version it has never sliced.
+  Each slice's evidence already carries the version string the adapter reads (`version(app)`): say it.
+
+## Troubleshooting
+
+- **A slice fails for want of a display** (`couldn't connect to display`, `DISPLAY`): set `[slicer.prusa] app` to
+  `~/.local/bin/prusa-slicer-cli` (the Xvfb wrapper `setup.sh` installs). From a wrapper the adapter cannot see the
+  bundles beside the real binary, which is why `setup.sh` seeds `~/.config/PrusaSlicer/vendor` from the package's.
+- **"preset … was not found under ~/.config/PrusaSlicer"**: the names in `[slicer.prusa]` are not the bundle's
+  (list them as above), or the vendor folder is empty and `app` is not `/usr/bin/prusa-slicer`.
+- **Designs time out**: raise `FORM_BUILD_TIMEOUT` / `FORM_FEATURE_BUDGET` (the unit file sets them); read
+  `FORM_KERNEL_TRACE` (`form/worker.py`) for per-op times and memory.
+- **Bambu Studio later**: Flathub's `com.bambulab.BambuStudio` is built for aarch64; `flatpak run` through a wrapper,
+  `config_dir = "~/.var/app/com.bambulab.BambuStudio/config/BambuStudio"`, run it once (under Xvfb) so it writes its
+  system presets, and keep `data/` where the sandbox sees it (a non-hidden folder under `$HOME`, or
+  `flatpak override --user --filesystem=…`).
