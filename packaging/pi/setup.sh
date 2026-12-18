@@ -102,7 +102,14 @@ if [ ! -x .venv/bin/python ]; then
   need ".venv: uv venv --python 3.12, requirements.lock and the package (about 300 MB of wheels, the CAD kernel most of it)"
   if [ "$CHECK" = 0 ] && command -v uv >/dev/null 2>&1 && ask "Create it now?"; then
     uv venv --python 3.12 .venv
-    uv pip install --quiet --python .venv/bin/python -r requirements.lock
+    # lib3mf (build123d's 3MF writer) has no Linux arm64 wheel, and uv refuses the whole lock for it (the first run on
+    # the Pi stopped here). As scripts/headless/deps.sh does: the lock without it, lib3mf alone where a wheel exists,
+    # else the stand-in so build123d imports (3MF reading falls back to form/recon/mesh.py's zip reader).
+    grep -v '^lib3mf==' requirements.lock > /tmp/form-lock.txt
+    uv pip install --quiet --python .venv/bin/python --no-deps -r /tmp/form-lock.txt
+    uv pip install --quiet --python .venv/bin/python --no-deps -r requirements.lock 2>/dev/null || true
+    SP=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+    .venv/bin/python -c 'import lib3mf' 2>/dev/null || { mkdir -p "$SP/lib3mf" && cp scripts/headless/lib3mf_standin.py "$SP/lib3mf/__init__.py"; }
     uv pip install --quiet --python .venv/bin/python --no-deps -e .
   fi
 fi
