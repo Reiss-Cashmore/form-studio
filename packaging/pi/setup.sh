@@ -98,10 +98,10 @@ if [ ! -f run.sh ]; then
 fi
 
 # ---------------------------------------------------------------- the environment (what run.sh does)
-if [ ! -x .venv/bin/python ]; then
+if [ ! -x .venv/bin/python ] || ! .venv/bin/python -c 'import build123d, numpy' 2>/dev/null; then
   need ".venv: uv venv --python 3.12, requirements.lock and the package (about 300 MB of wheels, the CAD kernel most of it)"
-  if [ "$CHECK" = 0 ] && command -v uv >/dev/null 2>&1 && ask "Create it now?"; then
-    uv venv --python 3.12 .venv
+  if [ "$CHECK" = 0 ] && command -v uv >/dev/null 2>&1 && ask "Create or complete it now?"; then
+    [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
     # lib3mf (build123d's 3MF writer) has no Linux arm64 wheel, and uv refuses the whole lock for it (the first run on
     # the Pi stopped here). As scripts/headless/deps.sh does: the lock without it, lib3mf alone where a wheel exists,
     # else the stand-in so build123d imports (3MF reading falls back to form/recon/mesh.py's zip reader).
