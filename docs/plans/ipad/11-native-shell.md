@@ -145,9 +145,21 @@ agent on the Pi writes and validates the spec there, and nothing binary is ever 
 - Requires the paid programme (`developer.apple.com/xcode-cloud`: "requires Apple Developer Program membership";
   25 compute hours a month are included). A shell build is ten to fifteen minutes: well inside the allowance, and
   the workflow runs only on demand.
-- One-time, on App Store Connect (a browser, from the Pi): the app record (bundle id `<prefix>.formstudio`), the
-  GitHub repository link for Xcode Cloud, one workflow `shell`:
-  - *Start conditions*: push to `dev` that changes `shell/` (the script lives under it), and manually.
+- One-time, on App Store Connect (a browser, from the Pi): the app record (bundle id `com.neurio.formstudio`), the
+  GitHub repository link for Xcode Cloud, one workflow `shell-spike`. **What the first run taught** (`RESULTS.md`):
+  - The first workflow is created from Xcode (Product › Xcode Cloud › Create Workflow) — the App Store Connect tab
+    says "Get started in Xcode" until then.
+  - The default workflow runs *Build + Test* with **Archive off**; a TestFlight step can only distribute an
+    `.xcarchive`, so: Build action → Platform **iOS**, Archive on, Test and Analyze off, **Distribution Preparation**
+    = "TestFlight (Internal Testing Only)" (the error text names it otherwise).
+  - A distribution post-action's artifact dropdown lists archives from **completed** builds: run the archive once,
+    then add "TestFlight Internal Testing" (Platform iOS, Artifact "Archive - iOS"). The editor defaults new
+    actions to **macOS** — set iOS on each; "Notarize" is a macOS concept and does not apply.
+  - Default start conditions are pull requests / pushes to `main`; set *push to `pi-shell-spike`* (manual kept).
+  - `ci_post_clone.sh` runs with `shell/ci_scripts` as its working directory and must sit **beside the project**:
+    at the repository root it is never found, and the run fails with "Project … does not exist".
+  - For the real shell's workflow later (`shell`, K2): *Start conditions*: push to `dev` that changes `shell/` (the
+    script lives under it), and manually.
   - *Actions*: build (archive, Release, the `FormShell` scheme), test (the optional smoke), analyze.
   - *Distribute*: TestFlight, internal testers only (no Beta App Review).
   - *Environment*: the current Xcode and macOS; signing with the team's cloud-managed certificates (if Xcode Cloud
