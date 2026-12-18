@@ -1,0 +1,72 @@
+# Form Studio's iPad shell, as XcodeGen sees it (docs/plans/ipad/11-native-shell.md). Nothing under shell/*.xcodeproj is
+# committed: ci_scripts/ci_post_clone.sh runs `xcodegen generate` in Xcode Cloud, and the rented Mac does it once.
+#
+# The owner's two values (docs/plans/ipad/11-native-shell.md §3.7), filled in: the Team ID on developer.apple.com › Account ›
+# Membership, and the bundle id registered in App Store Connect (SKU formstudio-3d). The build number and marketing
+# version come from shell/Versions.xcconfig, which ci_post_clone.sh writes from the repository (form/__init__.py and
+# the commit count): never edit them here.
+
+name: FormShell
+options:
+  bundleIdPrefix: com.neurio
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Versions.xcconfig
+  Release: Versions.xcconfig
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: "YFBXK6KCL6"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  FormShell:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Form Studio
+        CFBundleName: Form Studio
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Form Studio talks to the engine on your own network.
+        NSCameraUsageDescription: Take a photo to attach to a conversation.
+        NSPhotoLibraryUsageDescription: Attach a picture from your photo library.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.neurio.formstudio
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+
+schemes:
+  FormShell:
+    build:
+      targets:
+        FormShell: all
+    run:
+      config: Debug
+    archive:
+      config: Release
