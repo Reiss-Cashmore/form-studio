@@ -404,6 +404,23 @@ async function drawLayer() {
 }
 
 // ── 05 release ─────────────────────────────────────────────
+// The head's delivered files under outputs/ (GET …/outputs; AGENTS.md rule 9): what a person takes away, whole paths.
+function outputsSection() {
+  const n = S.data.project.head, pid = S.pid;
+  const cap = h('div.cap', null, h('span', null, `Files to take away for ${pad(n)}`), h('span', null, 'outputs/'));
+  const sec = h('section', { id: 'outputs' }, cap, h('p.fine', null, 'Reading the outputs folder…'));
+  P('/outputs').then(r => {
+    if (S.pid !== pid || !S.data || S.data.project.head !== n) return;         // the design changed under us
+    sec.replaceChildren(cap, files(r.files));
+  }).catch(e => sec.replaceChildren(cap, h('p.fine', null, e.message)));
+  return sec;
+}
+function files(list) {
+  if (!list || !list.length) return h('p.fine', null, 'No files for this revision yet: run the pipeline (exports, checks, slice) first.');
+  return list.map(f => h('div.row', null, h('span.k', null, f.file, h('small', null, `${f.kind || ''}${f.bytes != null ? ` · ${(f.bytes / 1024).toFixed(0)} kB` : ''}`)),
+    h('a.btn.quiet', { href: f.url }, 'Download')));
+}
+
 function release(viewer) {
   const d = S.data, g = d.gate, ap = d.approval, p = d.project;
   const note = h('input', { type: 'text', placeholder: 'Release note (optional)' });
@@ -417,7 +434,8 @@ function release(viewer) {
         h('input', { type: 'checkbox', checked: S.ack.has(w.id), onchange: e => { e.target.checked ? S.ack.add(w.id) : S.ack.delete(w.id); A.render(); } }),
         h('span', null, h('b', null, w.label), ` — ${w.value}`)))));
     gate.push(h('p.fine', null, `Releasing states: ${g.evidence_level}.`), note,
-      h('div.btns', null, h('button.btn.primary', { id: 'approve', disabled: !g.ready || g.warnings.some(w => !S.ack.has(w.id)) || hasDraft(), onclick: async () => {
+      S.remote ? h('div.note', null, h('b', null, 'Approved on the engine\'s own screen.'), ' A release is never approved over the network.') : null,
+      h('div.btns', null, h('button.btn.primary', { id: 'approve', hidden: S.remote, disabled: !g.ready || g.warnings.some(w => !S.ack.has(w.id)) || hasDraft(), onclick: async () => {
         try { const r = await P('/approve', { acknowledged: [...S.ack], note: note.value }); toast(`Released ${r.release}`, 'Files copied with a hash manifest.'); await A.refresh(); }
         catch (e) { toast(e.message, e.hint, true); }
       } }, `Approve and release ${pad(p.head)}`)));
@@ -430,6 +448,7 @@ function release(viewer) {
       [...d.releases].reverse().map(r => h('div.row', null, h('span.k', null, r, h('small', { id: 'v-' + r }, ap.release === r && ap.state === 'approved' ? 'matches the current design' : 'an earlier design')),
         h('span', null, h('button.btn.quiet', { onclick: async () => { const v = await P('/release/' + r); $('v-' + r).textContent = (v.intact ? 'files intact' : 'FILES ALTERED: ' + v.files.filter(f => !f.ok).map(f => f.file).join(', ')) + (v.matches_head ? ' · matches the current design' : ' · not the current design'); } }, 'Verify'),
           ' ', h('a.btn.quiet', { href: `/api/projects/${S.pid}/file/releases/${r}/REPORT.md` }, 'Report'))))) : null,
+    outputsSection(),
     d.exports ? h('section', null, h('div.cap', null, h('span', null, `Working files for ${pad(d.exports.rev)}`), h('span', null, 'not a release')),
       Object.values(d.exports.files).map(f => h('div.row', null, h('span.k', null, f.name, h('small', null, `${(f.bytes / 1024).toFixed(0)} kB · sha256 ${f.sha256.slice(0, 12)}…`)),
         h('a.btn.quiet', { href: `/api/projects/${S.pid}/file/exports/current/${f.name}` }, 'Download')))) : null,

@@ -318,3 +318,50 @@ body.talk-open .talk { display: flex; }
 .chipbtn { border: 1px solid var(--rule); background: none; border-radius: var(--r); padding: 3px 7px; font: 600 10px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); cursor: pointer; }
 .chipbtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .hud.bl { flex-direction: column; align-items: flex-start; }
+
+/* ---- touch, and the iPad's widths (docs/plans/ipad/04-web-client.md §2.2) ------------------------------------ */
+.insp-toggle { display: none; all: unset; cursor: pointer; font: 600 12px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 0 10px; min-height: 44px; align-items: center; }
+@media (pointer: coarse) {
+  #viewport { touch-action: none; }                       /* OrbitControls owns the gestures: one finger orbits, two pinch */
+  .btn, .rail button, .seg button, .feat, .idea, .talk-toggle { min-height: 44px; }
+  .btn, .seg button, .rail button, a, label.attach { touch-action: manipulation; }
+  input[type=range] { height: 36px; }
+  input[type=text], input[type=number], textarea { font-size: 16px; }   /* no focus zoom */
+}
+@media (hover: none) {
+  .feat:hover .t { color: inherit; } .btn:hover, .rail button:hover { background: var(--card); color: inherit; }
+  .btn.primary:hover { background: var(--signal); color: #fff; } .rail button.on:hover { background: var(--plate); color: var(--ink); }
+}
+@media (max-width: 1100px) {
+  body, body.talk-open { grid-template: 48px minmax(0, 1fr) 64px / 56px minmax(0, 1fr); grid-template-areas: "bar bar" "rail stage" "rail graph"; }
+  .bar { gap: 10px; }
+  .insp-toggle { display: inline-flex; }
+  .rail button { grid-template-columns: 1fr; justify-items: center; padding: 11px 0 9px; text-align: center; }
+  .rail button .t { font-size: 10px; letter-spacing: .08em; }
+  .rail button .s { display: none; }
+  .rail .foot { padding: 10px 6px; font-size: 9.5px; }
+  .inspector, .talk { position: fixed; top: 48px; bottom: 0; width: min(420px, 92vw); display: flex; z-index: 6; background: var(--card); transition: transform .22s ease; }
+  .inspector { right: 0; transform: translateX(100%); box-shadow: -12px 0 30px rgba(0, 0, 0, .14); border-left: 1px solid var(--ink); }
+  .talk { left: 0; transform: translateX(-101%); box-shadow: 12px 0 30px rgba(0, 0, 0, .14); border-right: 1px solid var(--ink); }
+  body.insp-open .inspector { transform: none; }
+  body.talk-open .talk { display: flex; transform: none; }
+  .proj .recipe, .proj .rev { display: none; }
+  .ctx { display: none; }
+}
+
+/* ---- the pairing page (form/web/pair.html) ------------------------------------------------------------------- */
+body.pairing { display: grid; place-items: center; padding: 24px; height: 100dvh; }
+.pair-card { max-width: 460px; width: 100%; border: 1px solid var(--ink); border-radius: 12px; background: var(--card); padding: 28px 28px 22px; }
+.pair-card .mark { font: 700 22px var(--display); letter-spacing: .18em; margin-bottom: 18px; }
+.pair-card h1 { margin: 0; font: 700 26px/1.05 var(--display); }
+.pair-card p { margin: 10px 0 0; line-height: 1.5; }
+.pair-card p.ok { color: var(--ok); } .pair-card p.bad { color: var(--fail); }
+.pair-card form { margin-top: 16px; display: grid; gap: 8px; }
+.pair-card input[type=text] { font-size: 16px; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; }
+.pair-card code { font: 500 12px var(--mono); background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+
+/* ---- attachments staged for the next message ----------------------------------------------------------------- */
+.staged { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
+.chip.file { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; color: var(--ink-2); max-width: 100%; }
+.chip.file .x { all: unset; cursor: pointer; font-size: 14px; line-height: 1; padding: 4px; }
+label.attach { position: relative; overflow: hidden; } label.attach input[type=file] { position: absolute; inset: 0; opacity: 0; }

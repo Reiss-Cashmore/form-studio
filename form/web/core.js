@@ -32,18 +32,50 @@ export class ApiError extends Error {
   constructor(e, status) { super(e.message || 'Request failed'); Object.assign(this, e); this.status = status; }
 }
 
+// ---- pairing (docs/plans/ipad/02-engine-remote.md §2.4, 04-web-client.md §2.1) -------------------------------------
+// An engine in remote mode answers /api only with the token, kept here from the pairing link's #token= fragment; the
+// session cookie it sets at pairing carries downloads (links carry no header). A 401 means: pair again.
+export const TOKEN_KEY = 'form.token';
+export const token = () => localStorage.getItem(TOKEN_KEY) || '';
+export const paired = () => !!token();
+export function unpair() { localStorage.removeItem(TOKEN_KEY); }
+
+export async function health() {
+  try { const r = await fetch('/healthz', { cache: 'no-store' }); return await r.json(); }
+  catch { return null; }                                   // not answering: the page shows its own words for it
+}
+
 export async function api(path, body, raw) {
-  const opt = body === undefined ? {} : {
-    method: 'POST',
-    headers: raw ? { 'Content-Type': 'application/octet-stream' } : { 'Content-Type': 'application/json' },
-    body: raw ? body : JSON.stringify(body),
-  };
+  const headers = body === undefined ? {} : (raw ? { 'Content-Type': 'application/octet-stream' } : { 'Content-Type': 'application/json' });
+  if (token()) headers['Authorization'] = `Bearer ${token()}`;
+  const opt = body === undefined ? { headers } : { method: 'POST', headers, body: raw ? body : JSON.stringify(body) };
   let res;
   try { res = await fetch('/api' + path, opt); }
-  catch { throw new ApiError({ message: 'The studio server is not answering.', hint: 'Start it again with ./run.sh — your projects are saved on disk.' }, 0); }
+  catch { throw new ApiError({ message: `The engine at ${location.hostname} is not answering.`, hint: 'Check that it is running and that this device is on its network.' }, 0); }
+  if (res.status === 401 && location.pathname !== '/pair') { location.href = '/pair'; throw new ApiError({ message: 'Pairing needed.' }, 401); }
   const data = await res.json().catch(() => ({ error: { message: `Unexpected response (${res.status})` } }));
   if (!res.ok || data.error) throw new ApiError(data.error || { message: res.statusText }, res.status);
   return data;
+}
+
+// A file to the engine, with progress (fetch has none): bytes, the name it is given, a progress callback.
+export function upload(path, bytes, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api' + path);
+    if (token()) x.setRequestHeader('Authorization', `Bearer ${token()}`);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      let data = null;
+      try { data = JSON.parse(x.responseText); } catch { /* not JSON: the status says it */ }
+      if (x.status === 401 && location.pathname !== '/pair') { location.href = '/pair'; }
+      if (x.status >= 400) reject(new ApiError((data && data.error) || { message: `Upload failed (${x.status})` }, x.status));
+      else resolve(data);
+    };
+    x.onerror = () => reject(new ApiError({ message: `The engine at ${location.hostname} is not answering.` }, 0));
+    x.send(bytes);
+  });
 }
 export const P = (rest = '', body, raw) => api(`/projects/${S.pid}${rest}`, body, raw);
 

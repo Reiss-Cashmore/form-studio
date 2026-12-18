@@ -646,6 +646,26 @@ def make_handler(st: Studio, remote: Remote | None = None):
                 if rest == "/share":
                     return self._json(c)
                 return self._send(200, Path(c["file"]).read_bytes(), "image/png")
+            if rest == "/outputs":                         # the head's delivered files in outputs/ (form/outputs.py): AGENTS.md rule 9
+                from . import outputs as outputs_mod
+                ol = outputs_mod.listing(st, p)
+                files = []
+                for r in ol["files"]:
+                    fp = Path(r["path"])
+                    files.append({"file": r["file"], "kind": r["kind"], "bytes": fp.stat().st_size if fp.is_file() else None,
+                                  "url": f"/api/projects/{pid}/file/outputs/{r['file']}"})
+                return self._json({"folder": ol["folder"], "revision": ol["revision"], "files": files,
+                                   **({"history": ol["history"]} if ol.get("history") else {})})
+            mo = re.fullmatch(r"/file/outputs/((?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+)", rest)
+            if mo:                                          # a delivered file, by its path under outputs/, whole and by name
+                from . import outputs as outputs_mod
+                base = outputs_mod.folder(st, pid).resolve()
+                f = (base / mo.group(1)).resolve()
+                if not f.is_relative_to(base) or not f.is_file():
+                    raise StudioError("That file does not exist for this revision.", status=404)
+                ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+                extra = {} if ctype.startswith("image/") else {"Content-Disposition": _attachment(f.name)}
+                return self._send(200, f.read_bytes(), ctype, extra)
             m2 = re.fullmatch(r"/file/(exports|slice|side|motion|releases|references|share)/([A-Za-z0-9_.\-]+)(?:/([A-Za-z0-9_.\-]+))?", rest)
             if m2:
                 node, a, b = m2.groups()
@@ -900,7 +920,7 @@ def make_handler(st: Studio, remote: Remote | None = None):
                        {"Set-Cookie": f"{_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
 
         def _static(self, path):
-            rel = "index.html" if path in ("/", "") else path.lstrip("/")
+            rel = {"": "index.html", "/": "index.html", "/pair": "pair.html"}.get(path) or path.lstrip("/")
             f = (WEB / rel).resolve()
             if not f.is_relative_to(WEB.resolve()) or not f.is_file():
                 return self._send(404, b"Not found", "text/plain")

@@ -1,6 +1,6 @@
 // FORM studio — boot, viewport wiring, draft flow, pipeline rail.
 import { Viewer } from './viewer.js';
-import { S, A, h, api, P, fmt, trim, dur, ago, toast, head, hasDraft, values } from './core.js';
+import { S, A, h, api, P, fmt, trim, dur, ago, toast, head, hasDraft, values, health } from './core.js';
 import { renderInspector, renderDraft, openProjects, openAlternatives } from './panels.js';
 import { initTalk, renderTalk } from './talk.js';
 
@@ -32,6 +32,12 @@ async function boot() {
   window.__form = { S, viewer, A };
   initTalk(viewer);
   $('mark').onclick = () => openProjects();
+  // the engine's version and mode (GET /healthz, no token): the page says where it is and hides what a network cannot do
+  health().then(hz => { S.version = hz && hz.version; S.remote = !!(hz && hz.remote); if (S.studio) renderBar(); });
+  // the installable app: the shell is cached by its version, design data never (form/web/sw.js); https only
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // narrow screens (the iPad): the inspector is a sheet with this toggle
+  $('insp-toggle').onclick = () => document.body.classList.toggle('insp-open');
   try {
     S.studio = await api('/studio');
   } catch (e) { return fatal(e); }
@@ -267,7 +273,8 @@ function renderRail() {
       h('span.n', null, '0' + (i + 1)), h('span.t', null, title), h('span.s', { class: cls }, note));
   });
   $('rail').replaceChildren(...kids, h('div.gap'),
-    h('div.foot', null, `FORM ${S.studio.env.version}`, h('br'), 'Local only. Nothing is uploaded or printed.'));
+    h('div.foot', null, `FORM ${S.studio.env.version}`, h('br'), S.remote ? `Engine at ${location.hostname}` : 'Local only.',
+      h('br'), 'Nothing is uploaded or printed.'));
 }
 
 A.stage = id => {

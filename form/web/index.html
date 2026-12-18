@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FORM — print studio</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Form Studio">
+<meta name="theme-color" content="#fbfaf6">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -12,6 +18,7 @@
   <button class="mark" id="mark" title="Projects">FORM</button>
   <div class="proj" id="proj"></div>
   <div class="ctx" id="ctx"></div>
+  <button class="insp-toggle" id="insp-toggle" title="Details, checks and files">Details</button>
   <button class="talk-toggle" id="talk-toggle" title="Chat with the agent"></button>
 </header>
 <aside class="talk" id="talk" aria-label="Chat with the agent"></aside>

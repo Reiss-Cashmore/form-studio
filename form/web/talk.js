@@ -1,11 +1,12 @@
 // Talk: chat with the agent chosen in Form Studio (Claude, Codex, Gemini, a local model…) inside the bench, and a live feed of what any agent is doing to your designs.
-import { S, A, h, api, toast, hasDraft, head } from './core.js';
+import { S, A, h, api, toast, hasDraft, head, upload } from './core.js';
 
 const $ = id => document.getElementById(id);
 const T = {
   open: localStorage.getItem('form.talk') !== '0',
   session: localStorage.getItem('form.session') || null,
   job: null, next: 0, items: [], busy: false, actTs: Date.now() / 1000, tools: {},
+  pending: [], uploading: 0,                       // attachments staged for the next message (docs/plans/ipad/04-web-client.md §2.3)
 };
 const VIEW = { iso: 'iso', sheet: 'iso', front: 'front', back: 'back', iso_back: 'back', left: 'side', right: 'side', top: 'top', bottom: 'under' };
 const IDEAS = [
@@ -69,18 +70,45 @@ export function renderTalk() {
     placeholder: c.available ? (S.pid ? `Ask about ${S.data?.project.name || 'this design'}, or describe something new…` : 'Describe what you want to print…') : c.note,
     onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); } },
   });
+  const attach = (accept, capture, label) => {
+    const input = h('input', { type: 'file', accept, hidden: true, ...(capture ? { capture: 'environment' } : {}),
+      onchange: async () => { const f = input.files && input.files[0]; input.value = ''; if (f) await attachFile(f); } });
+    return h('label', { class: 'btn quiet attach', title: label }, label, input);
+  };
+  const staged = T.pending.length || T.uploading ? h('div.staged', null,
+    T.pending.map(a => h('span.chip.file', { title: a.name }, a.name, h('button', { class: 'x', title: 'Remove', onclick: () => { T.pending = T.pending.filter(x => x !== a); renderTalk(); } }, '×'))),
+    T.uploading ? h('span.chip.file', null, 'uploading…') : null) : null;
   $('talk').replaceChildren(
     h('div.talk-head', null,
       h('span.cap', null, ag.label), h('span.fine', null, c.available ? `${ag.model ? ag.model + ' · ' : ''}your account${c.web ? ' · web lookup on' : ''}` : 'unavailable'),
       h('span', { style: 'flex:1' }),
       T.busy ? h('button.btn.quiet', { onclick: stop }, 'Stop') : null,
       h('button.btn.quiet', { title: 'Start a fresh conversation', onclick: () => { T.session = null; localStorage.removeItem('form.session'); T.items = []; renderTalk(); } }, 'New chat')),
+    staged,
     feed,
     h('div.talk-foot', null, input,
       h('div.btns', null,
-        h('span.fine', null, T.busy ? ag.label + ' is working. Watch the model change on the right.' : 'Enter to send · Shift+Enter for a new line'),
-        h('button.btn', { disabled: T.busy || !c.available, onclick: () => send(input.value) }, T.busy ? 'Working…' : 'Send'))));
+        attach('image/*', true, 'Photo'), attach('', false, 'File'),
+        h('span.fine', null, T.busy ? ag.label + ' is working.' : (matchMedia('(pointer: coarse)').matches ? 'Tap Send' : 'Enter to send · Shift+Enter for a new line')),
+        h('button.btn', { disabled: T.busy || !c.available || T.uploading > 0, onclick: () => send(input.value) }, T.busy ? 'Working…' : 'Send'))));
   feed.scrollTop = feed.scrollHeight;
+}
+
+// A file goes to the conversation as a raw body (the engine's attach route, ?name=), after a draft conversation exists
+// for it; the record it returns is sent with the next message (docs/plans/ipad/04-web-client.md §2.3).
+async function attachFile(f) {
+  T.uploading++;
+  renderTalk();
+  try {
+    if (!T.session) {
+      const c = await api('/conversations', { project: S.pid, draft: true });
+      T.session = c.id; localStorage.setItem('form.session', c.id);
+    }
+    const r = await upload(`/conversations/${T.session}/attach?name=${encodeURIComponent(f.name)}`, await f.arrayBuffer());
+    for (const a of r.attachments || []) { T.pending.push(a); T.items.push({ t: 'act', by: 'you', text: `attached ${a.name}` }); }
+  } catch (e) { T.items.push({ t: 'error', text: e.message + (e.hint ? ' — ' + e.hint : '') }); }
+  T.uploading--;
+  renderTalk();
 }
 
 function liveText() {
@@ -122,7 +150,10 @@ async function send(text) {
   T.items.push({ t: 'user', text });
   renderTalk();
   try {
-    const r = await api('/chat', { message: text, project: S.pid, session: T.session });
+    const r = T.pending.length && T.session
+      ? await api(`/conversations/${T.session}/send`, { message: text, attachments: T.pending.map(a => a.id) })
+      : await api('/chat', { message: text, project: S.pid, session: T.session });
+    T.pending = [];
     T.job = r.id; T.next = 1;
     poll();
   } catch (e) { T.busy = false; T.items.push({ t: 'error', text: e.message }); renderTalk(); }

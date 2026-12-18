@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Form Studio — pair this device</title>
+<link rel="stylesheet" href="style.css">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body class="pairing">
+<main class="pair-card">
+  <div class="mark" aria-hidden="true">FORM</div>
+  <h1>Form Studio</h1>
+  <p class="fine" id="version"></p>
+  <p id="state">Looking for the engine…</p>
+  <form id="manual" hidden>
+    <label for="manual-input">Paste the pairing link</label>
+    <input id="manual-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://formstudio.local:8443/pair#token=…">
+    <div class="btns"><button class="btn primary" type="submit">Pair</button></div>
+  </form>
+  <div class="btns">
+    <a class="btn primary" id="open" href="/" hidden>Open Form Studio</a>
+    <button class="btn quiet" id="forget" hidden>Unpair this device</button>
+  </div>
+</main>
+<script type="module" src="pair.js"></script>
+</body>
+</html>
