@@ -23,8 +23,8 @@ settings:
     DEVELOPMENT_TEAM: "YFBXK6KCL6"
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "0.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # MARKETING_VERSION and CURRENT_PROJECT_VERSION come only from Versions.xcconfig (written by ci_post_clone.sh):
+    # a value here would outrank the xcconfig, and the first real archive here showed exactly that (0.0.0 (1)).
 
 targets:
   FormShell:
