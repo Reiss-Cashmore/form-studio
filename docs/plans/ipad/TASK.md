@@ -19,7 +19,7 @@ front gives the Pi a trusted `https://formstudio.local:8443`; `form/web` becomes
 with pairing, uploads, downloads and read-only panels; the kernel's time budgets scale by a measured machine factor;
 PrusaSlicer from Debian slices on the Pi with its version in the evidence; `packaging/pi/deploy.sh` deploys, smokes
 and rolls back. The iPad is a client; nothing about the kernel, the slicers or the evidence record moves. Before all
-of it, the Xcode Cloud route is proved with a spike that already exists in the repository (`shell/`, `ci_scripts/`):
+of it, the Xcode Cloud route is proved with a spike that already exists in the repository (`shell/`, with its `ci_scripts/` beside the project):
 its one failing test names the two values only the owner has; the owner enrols, fills them in and pushes the branch;
 you record the five pass/fail lines. A later module (K2) turns the spike into the full native shell, on the owner's
 word.

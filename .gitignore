@@ -28,7 +28,7 @@ htmlcov/
 !.fast/ports/*/Cargo.lock
 !.fast/ports/*/.cargo/
 
-# the iPad shell's Xcode project is generated (shell/project.yml through ci_scripts/ci_post_clone.sh); the version
+# the iPad shell's Xcode project is generated (shell/project.yml through shell/ci_scripts/ci_post_clone.sh); the version
 # file is written by the same script (docs/plans/ipad/11-native-shell.md)
 shell/*.xcodeproj/
 shell/Versions.xcconfig

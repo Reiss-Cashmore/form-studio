@@ -44,7 +44,7 @@ after D has been used for a while.
 
 ### K · `pi-shell` (optional) — `11-native-shell.md`
 
-1. `shell/project.yml`, the Swift sources, `ci_scripts/ci_post_clone.sh`; `tests/test_shell_project.py` first.
+1. `shell/project.yml`, the Swift sources, `shell/ci_scripts/ci_post_clone.sh` (beside the project: Xcode Cloud's rule); `tests/test_shell_project.py` first.
 2. The owner's rented-Mac session (module K §3.7) creates the app record, links Xcode Cloud, runs the workflow
    once; **stop and ask** before anything that spends money: the programme fee, Xcode Cloud hours beyond the 25
    included, and the monthly refresh workflow with an API key in GitHub Actions (§3.5).
