@@ -79,14 +79,16 @@ struct Report: Codable, Equatable, Identifiable, Sendable {
         var systemInfo = utsname()
         uname(&systemInfo)
         let machineModel = withUnsafePointer(to: &systemInfo.machine) { ptr in
-            ptr.withMemoryRebound(to: CChar.self, capacity: 1) { cStr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: systemInfo.machine)) { cStr in
                 String(cString: cStr)
             }
         }
 
         #if os(iOS)
         let uiDevice = UIDevice.current
-        let uiScreen = UIScreen.main
+        let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let activeScene = windowScenes.first { $0.activationState == .foregroundActive } ?? windowScenes.first
+        let uiScreen = activeScene?.screen ?? UIScreen.main
         let bounds = uiScreen.bounds.size
         let screenInfo = ScreenInfo(
             points: [Int(bounds.width), Int(bounds.height)],

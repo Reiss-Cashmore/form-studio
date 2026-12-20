@@ -38,13 +38,13 @@ struct ServerSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        if let parsed = ServerSheet.parse(text) {
-                            ServerSettings.engineURL = parsed
-                            url = parsed
-                        }
+                        guard let parsed = ServerSheet.parse(text) else { return }
+                        ServerSettings.engineURL = parsed
+                        url = parsed
                         ServerSettings.bearerToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
                         dismiss()
                     }
+                    .disabled(ServerSheet.parse(text) == nil)
                 }
             }
             .onAppear {

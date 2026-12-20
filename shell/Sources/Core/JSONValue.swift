@@ -56,9 +56,10 @@ enum JSONValue: Codable, Equatable, Sendable {
         case .bool(let value):
             return value ? "true" : "false"
         case .number(let value):
-            if value.rounded(.towardZero) == value,
+            if value.isFinite,
+               value.rounded(.towardZero) == value,
                value >= Double(Int.min),
-               value <= Double(Int.max) {
+               value < Double(Int.max) {
                 return String(Int(value))
             }
             return String(value)
