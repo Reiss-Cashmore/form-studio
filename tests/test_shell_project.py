@@ -1,6 +1,6 @@
-"""The iPad shell (shell/, docs/plans/ipad/11-native-shell.md): the spec is whole, the generated files are not
-committed, the one script Xcode Cloud runs is a script. No Swift is compiled here: the first compile is Xcode Cloud's
-(or the rented Mac's); this module checks what can be checked without a Mac."""
+"""The iPad shell (shell/, docs/plans/ipad/12-native-client.md): the spec is whole, the generated files are not
+committed, the one script Xcode Cloud runs is a script. No Swift is compiled here: the first compile is Xcode Cloud's;
+this module checks what can be checked without a Mac."""
 import os
 import re
 import subprocess
@@ -16,7 +16,7 @@ SCRIPT = SHELL / "ci_scripts" / "ci_post_clone.sh"
 def _tracked(*paths) -> list[str]:
     out = subprocess.run(["git", "ls-files", "--", *paths], cwd=ROOT, capture_output=True, text=True,
                          encoding="utf-8", errors="replace")
-    return [l for l in out.stdout.splitlines() if l.strip()]
+    return [line for line in out.stdout.splitlines() if line.strip()]
 
 
 class ShellProject(unittest.TestCase):
@@ -25,7 +25,7 @@ class ShellProject(unittest.TestCase):
         text = SPEC.read_text(encoding="utf-8")
         for path in re.findall(r"^\s*- path: (\S+)", text, flags=re.M):
             self.assertTrue((SHELL / path).is_dir(), f"project.yml lists {path}, which is not there")
-        sources = sorted((SHELL / "Sources").glob("*.swift"))
+        sources = sorted((SHELL / "Sources").rglob("*.swift"))
         self.assertGreaterEqual(len(sources), 1)
         self.assertIn("@main", (SHELL / "Sources" / "FormShellApp.swift").read_text(encoding="utf-8"))
 
@@ -36,9 +36,22 @@ class ShellProject(unittest.TestCase):
             self.assertIn(key, text, f"the generated Info.plist must carry {key}")
         # App Transport Security is never switched off: no exception, no plain http in the app
         self.assertNotIn("NSAppTransportSecurity", text)
-        for f in (SHELL / "Sources").glob("*.swift"):
+        for f in (SHELL / "Sources").rglob("*.swift"):
             self.assertNotRegex(f.read_text(encoding="utf-8"), r"\"http://",
-                                f"{f.name}: a plain http literal; the engine is HTTPS or nothing")
+                                f"{f.relative_to(SHELL)}: a plain http literal; the engine is HTTPS or nothing")
+
+    def test_the_test_targets_and_smoke_file_exist(self):
+        text = SPEC.read_text(encoding="utf-8")
+        self.assertIn("FormShellTests:", text, "project.yml must define FormShellTests")
+        self.assertIn("FormShellUITests:", text, "project.yml must define FormShellUITests")
+        self.assertIn("test:", text, "FormShell scheme must include a test action")
+        unit_tests = sorted((SHELL / "FormShellTests").rglob("*.swift"))
+        self.assertGreaterEqual(len(unit_tests), 1, "FormShellTests must contain at least one Swift test file")
+        smoke = SHELL / "FormShellUITests" / "Smoke.swift"
+        self.assertTrue(smoke.is_file(), "shell/FormShellUITests/Smoke.swift is missing")
+        smoke_text = smoke.read_text(encoding="utf-8")
+        self.assertIn("-probe-smoke", smoke_text)
+        self.assertIn("XCUIApplication", smoke_text)
 
     def test_the_team_is_filled_in(self):
         """The two values only the owner has (docs/plans/ipad/11-native-shell.md §3.7). Until they are in, Xcode Cloud

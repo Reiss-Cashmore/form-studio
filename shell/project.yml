@@ -1,5 +1,5 @@
-# Form Studio's iPad shell, as XcodeGen sees it (docs/plans/ipad/11-native-shell.md). Nothing under shell/*.xcodeproj is
-# committed: ci_scripts/ci_post_clone.sh runs `xcodegen generate` in Xcode Cloud, and the rented Mac does it once.
+# Form Studio's iPad probe harness, as XcodeGen sees it (docs/plans/ipad/12-native-client.md). Nothing under
+# shell/*.xcodeproj is committed: ci_scripts/ci_post_clone.sh runs `xcodegen generate` in Xcode Cloud.
 #
 # The owner's two values (docs/plans/ipad/11-native-shell.md §3.7), filled in: the Team ID on developer.apple.com › Account ›
 # Membership, and the bundle id registered in App Store Connect (SKU formstudio-3d). The build number and marketing
@@ -61,12 +61,41 @@ targets:
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: NO
 
+  FormShellTests:
+    type: bundle.unit-testing
+    platform: iOS
+    sources:
+      - path: FormShellTests
+    dependencies:
+      - target: FormShell
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+  FormShellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FormShellUITests
+    dependencies:
+      - target: FormShell
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   FormShell:
     build:
       targets:
         FormShell: all
+        FormShellTests: [test]
+        FormShellUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - FormShellTests
+        - FormShellUITests
     archive:
       config: Release
