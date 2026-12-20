@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "generated": "2026-12-20T11:00:08Z",
+ "versions": {
+  "stable": null,
+  "preview": null,
+  "dev": {
+   "version": "",
+   "build": null
+  }
+ },
+ "nightly": {
+  "last": null,
+  "systems": {}
+ },
+ "compat": {
+  "date": "2026-12-20T10:46:15Z",
+  "apps": {
+   "1.2.0": {
+    "works": 50,
+    "not_working": 2,
+    "untested": 13
+   },
+   "1.2.1": {
+    "works": 50,
+    "not_working": 2,
+    "untested": 13
+   },
+   "dev": {
+    "works": 137,
+    "not_working": 2,
+    "untested": 13
+   },
+   "retired-1.1.0": {
+    "works": 39,
+    "not_working": 14,
+    "untested": 30
+   },
+   "retired-1.2.0": {
+    "works": 54,
+    "not_working": 14,
+    "untested": 15
+   },
+   "1.0.2": {
+    "works": 11,
+    "not_working": 0,
+    "untested": 5
+   },
+   "1.0.3": {
+    "works": 11,
+    "not_working": 0,
+    "untested": 5
+   },
+   "1.1.0": {
+    "works": 3,
+    "not_working": 0,
+    "untested": 3
+   }
+  },
+  "form_studio": {
+   "stable": "1.2.1",
+   "previous_stable": "1.2.0",
+   "dev": "1.2.1"
+  }
+ },
+ "mirror": {
+  "date": "2026-12-20T10:59:52Z",
+  "result": "passed",
+  "tags": [
+   {
+    "tag": "modules-1.0.0",
+    "files": 346,
+    "sampled": [
+     "pycollada-0.9.3-py3-none-any.whl",
+     "LICENCE-mapbox-earcut-2.1.0.txt",
+     "xxhash-4.1.0-cp312-cp312-win_amd64.whl"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.0",
+    "files": 430,
+    "sampled": [
+     "netgen_occt-7.8.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "LICENCE-huggingface-hub-0.36.2.txt",
+     "SOURCE-7zip-26.06.tar.xz"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.1",
+    "files": 430,
+    "sampled": [
+     "LICENCE-bd-materials-0.2.6.txt",
+     "scikit_fem-12.0.2-py3-none-any.whl",
+     "uv-x86_64-unknown-linux-gnu.tar.gz"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.2",
+    "files": 429,
+    "sampled": [
+     "SOURCE-freecad-1.1.4.tar.gz",
+     "OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+     "scipy-1.18.1-cp312-cp312-win_amd64.whl"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.3",
+    "files": 431,
+    "sampled": [
+     "LICENCE-mypy-extensions-1.2.0.txt",
+     "pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl",
+     "httpcore-1.0.9-py3-none-any.whl"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.4",
+    "files": 431,
+    "sampled": [
+     "ATTRIBUTION-CAD-Recode-1e070ab.md",
+     "torch-2.11.0-cp312-cp312-macosx_11_0_arm64.whl",
+     "manifold3d-3.5.5-cp312-cp312-macosx_11_0_arm64.whl"
+    ],
+    "bad": []
+   }
+  ],
+  "assets": 431,
+  "resolved": 431,
+  "sampled": 18,
+  "verified": 18,
+  "index": "ok",
+  "compat": "ok",
+  "problems": [],
+  "run_url": "https://github.com/Reiss-Cashmore/form-studio/actions/runs/50616373835"
+ }
+}
