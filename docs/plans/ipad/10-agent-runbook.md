@@ -38,6 +38,11 @@ A (done) ──► E §2 bench (background, 1–2 h) ──► E §3 (after the 
 K2 (the shell's features) last, if at all.
 ```
 
+**Amended 2026-12-20 (README D1, D9; `12-native-client.md`)**: the client is the native app, module L. The order is
+now: E1, E2, E3, D1 and the scaffold A0 in parallel → the gate (A0 green in Xcode Cloud) → E4 and A1–A6 in parallel →
+I1, I2. §6 says how a coordinator dispatches that. `dev` no longer exists on the remote (2026-12-20): branches are
+made from `pi-shell-spike` until it is re-established; only the integrator pushes `pi-shell-spike`.
+
 Do B before C (the edge forwards to a remote-mode engine); do F's first slice before D's outputs sheet (it needs a
 file to download); E's engine change last, after its numbers are in. K (the native shell) only on the owner's word,
 after D has been used for a while.
@@ -155,3 +160,22 @@ number and its install date. Nothing else is invented; a missing number is writt
 | G, H, I | 1 day together |
 | K1 (exists) | the owner's hours: enrolment (days of waiting), the two values, the workflow; the agent records the result |
 | K2 (if asked) | 1 day of agent work; the owner's Mac session about an hour; the first cloud build the same day |
+
+## 6. Dispatching by a coordinator (module L)
+
+The native client is written by several agents at once, none of whom can compile Swift. The units are
+`12-native-client.md` §5; what a coordinator holds:
+
+- **One unit, one owner, its files alone.** The registry (`shell/Sources/Core/Registry.swift`) and `project.yml`
+  belong to the integrator; a unit that needs a row there asks for it in its report.
+- **The gate.** A0 is pushed alone and built before any other Swift unit branches from it. Units that touch only
+  Python (E1–E4, D1) do not wait for it.
+- **One build, many experiments.** Merge a wave into the integration branch, push `pi-shell-spike` once, and read
+  the cloud build's result before the next wave. Every push is a build against the 25 hours a month.
+- **The brief to each Swift unit carries §6's rules verbatim** (iOS 17 APIs only, fail soft, raw samples, no
+  third-party code, no `http://`, no ATS exception) and the experiment's row of §4.
+- **A failed build is read, not retried blind.** The log names the file; the owner of that file fixes it.
+- **The report is the evidence.** Nothing on the iPad is claimed until `~/FORM/probes/` holds the report; the
+  agent writes `RESULTS.md` from it, a missing number as missing.
+- A draft of E1 and E2 is in the Pi's `git stash` (`probe-wip`, 2026-12-20): usable, but its remote-mode tests
+  need the failure-counter reset that E1's row names.

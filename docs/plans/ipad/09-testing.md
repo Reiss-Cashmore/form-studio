@@ -72,6 +72,9 @@ not checked, with a note.
 | 16 | (module K) TestFlight build installed; the shell launched | the settings sheet on first launch; pairing from a pasted link; the Local Network prompt appears once with the explanation |
 | 17 | (module K) In the shell: camera photo upload, a file from Files, a STEP download into Files, an external link | each works through the native picker/Share sheet; external links open Safari |
 | 18 | (module K) Airplane mode, launch the shell | "engine not answering", no crash |
+| 19 | (module L) The probe build from TestFlight; "Run all" | one report under `<data>/probes/` on the Pi; every experiment of `12-native-client.md` §4 has a status; a missing number is written as missing |
+| 20 | (module L) The pen experiments (`pen-hover`, `pen-sampling`, `pen-palm`, `pen-latency`) | the numbers are in the report with the iPadOS version and the pencil model |
+| 21 | (module L) `approve-guard` | 404 from the route on an unknown design; 401 without credentials; nothing approved |
 
 ## 4. Done, per module
 
@@ -89,6 +92,8 @@ not checked, with a note.
 | J | every PR merged to `dev` per `docs/WORKFLOW.md`; the Pi runs the merged result |
 | K1 (the spike, exists) | the five lines of `11-native-shell.md` §0 recorded in `RESULTS.md` with date and build number: cloud build, signing and upload, TestFlight install, launch on the iPad, ATS verdict |
 | K2 (optional) | `tests.test_shell_project` green; the Xcode Cloud workflow's build installed through TestFlight (version and build number from the repository); checklist #16–#18 pass; the 90-day refresh is the owner's reminder or, after their yes, the workflow |
+| L · probe build | `tests.test_probe`, `tests.test_server_remote` green; the harness installed from TestFlight with the version and build number from the repository; Xcode Cloud's Test action green on the iPad Pro 13″ M4 simulator; checklist #19–#21 pass; `RESULTS.md` carries every experiment's line |
+| L · the app (phase 6) | written after the probe: the features of the Mac app, each with its checklist row |
 
 ## 5. What is deliberately not tested here
 

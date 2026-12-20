@@ -1,5 +1,10 @@
 # K · The native shell: a WKWebView app, built by Xcode Cloud, distributed by TestFlight
 
+> **Superseded as the client on 2026-12-20** by `12-native-client.md` (README D1, D9): the iPad app is native, not
+> a shell around the web page. What this document keeps is the record of the route — the spike (§0, done), the Xcode
+> Cloud facts (§3.4), the rented-Mac session (§3.7), the 90-day treadmill (§3.5) — which the native client builds on
+> unchanged. K2 is not built.
+
 Optional, after the web client works — **except its pipeline, which is proved first** (§0). Delivers: a thin
 SwiftUI app on the iPad that holds `form/web` and adds the native things a web page cannot do well (Files picker,
 Share sheet, Keychain, no browser chrome), built in Apple's cloud and installed through TestFlight. The rented Mac is

@@ -14,14 +14,16 @@ document in the same change and say so).
 
 ## The work, in one paragraph
 
-The engine (`form/server.py`) gains an opt-in remote mode (token, origin, body cap, pairing, `/healthz`); Caddy in
-front gives the Pi a trusted `https://formstudio.local:8443`; `form/web` becomes a touch-first, installable web app
-with pairing, uploads, downloads and read-only panels; the kernel's time budgets scale by a measured machine factor;
-PrusaSlicer from Debian slices on the Pi with its version in the evidence; `packaging/pi/deploy.sh` deploys, smokes
-and rolls back. The iPad is a client; nothing about the kernel, the slicers or the evidence record moves. Before all
-of it, the Xcode Cloud route is proved with a spike that already exists in the repository (`shell/`, with its `ci_scripts/` beside the project):
-its one failing test names the two values only the owner has; the owner enrols, fills them in and pushes the branch;
-you record the five pass/fail lines. A later module (K2) turns the spike into the full native shell, on the owner's
+The engine (`form/server.py`) gains an opt-in remote mode (token, origin, body cap, pairing, `/healthz`, a probe
+report channel, and approval by a paired person); Caddy in front gives the Pi a trusted `https://formstudio.local:8443`;
+`form/web` becomes a touch-first, installable web app kept as the browser fallback; the kernel's time budgets scale by
+a measured machine factor; PrusaSlicer from Debian slices on the Pi with its version in the evidence;
+`packaging/pi/deploy.sh` deploys, smokes and rolls back. **The iPad app is native** (SwiftUI, Xcode Cloud,
+TestFlight — `12-native-client.md`, amended 2026-12-20): because nobody who writes it can run it, its first builds are
+a probe harness that measures the open questions (TLS on `.local`, the renderer, the pen, lists, the LAN) and posts
+one report to the engine; the app itself is planned from those numbers, and the Pencil is implemented last. Nothing
+about the kernel, the slicers or the evidence record moves. The Xcode Cloud route is already proved (`shell/`,
+`RESULTS.md`). A later module (K2) turns the spike into the full native shell, on the owner's
 word.
 
 ## Rules (binding; the runbook has the rest)
@@ -32,16 +34,17 @@ word.
 - Never print, log or paste the token, the agent key or a pairing link anywhere but the owner's terminal.
 - Never spend the owner's money without asking: the Apple programme, Xcode Cloud hours, a rented Mac, a workflow
   that stores an API key in GitHub.
-- Every change lands as its own branch from `origin/dev` (`docs/WORKFLOW.md`), its tests named and green, its
-  measured numbers with the command that produced them and their evidence class.
+- Every change lands as its own branch (`docs/WORKFLOW.md`); `dev` is gone from the remote (2026-12-20), so branch
+  from `pi-shell-spike` until it is back, and only the integrator pushes `pi-shell-spike` (a push is an Xcode Cloud
+  build). Tests named and green; measured numbers with the command that produced them and their evidence class.
 - "Stop and ask" means stop. Write the question into the worktree as `BLOCKED.md` and end your turn.
 
 ## Done
 
-Per module: the *Done* row in `09-testing.md` §4, starting with K1's five lines. Overall: every module's pull
-request merged to `dev` per `docs/WORKFLOW.md`, the Pi running the merged result (`deploy.sh --status`), and
-`RESULTS.md` in the last pull request with the bench totals, the machine factor, the coupon's slice time, the iPad
-checklist record, the spike's five lines and the open items — a missing number written as missing, nothing invented.
+Per module: the *Done* row in `09-testing.md` §4 — K1's five lines are in; next the probe build's (module L), then
+the rest. Overall: the Pi running the merged result (`deploy.sh --status`), and `RESULTS.md` with the probe report's
+lines (renderer, pen, TLS, LAN), the bench totals, the machine factor, the coupon's slice time, the iPad checklist
+record and the open items — a missing number written as missing, nothing invented.
 
 ## Time
 

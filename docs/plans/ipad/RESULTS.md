@@ -19,6 +19,26 @@ archives from **completed** builds, so the first archive run must precede adding
 macOS concept and does not apply; the editor defaults new actions to macOS — set Platform iOS on each. The TestFlight
 build expires after 90 days (April 2027): re-run the workflow before then (`11-native-shell.md` §3.5).
 
+## The Pi, as found on 2026-12-20 (measured on this Pi)
+
+Pi 5 Model B Rev 1.0, 4 cores, 7.9 GB RAM, 476 GB NVMe as root (not SD), 2 GB zram, Debian 13 trixie, kernel 6.18,
+`throttled=0x0` at 62.6 °C idle. `formstudio.local` resolves through avahi to 192.168.105.125 on **Wi‑Fi** (`wlan0`,
+−32 dBm, 72 Mbit/s). Python 3.12.16, OCP 8.0.1.1 + build123d 0.13.0 importable, **9/9 native ports built**, Caddy
+2.6.2 active on :80/:8443 with the internal CA (`form-studio.caddy` installed by hand, not yet in the repository),
+PrusaSlicer 2.9.2+dfsg-1. The engine boots on a scratch config: `/healthz` in about 4 s. The slicer resolves
+`available: false`: the preset names in `studio.toml` are misspelled against the shipped bundle (`Prusa MK4S 0.4
+nozzle` → `Original Prusa MK4S 0.4 nozzle`; `Prusament PLA @MK4S 0.4` → `Prusament PLA @MK4S`; and the MK4S has no
+`0.20mm QUALITY` print profile at 0.4 — SPEED or STRUCTURAL, the owner's choice).
+
+## L · the probe build
+
+Not started. Decided 2026-12-20 (`12-native-client.md`). Every experiment's line is written here from the report
+under `~/FORM/probes/` once the owner has run it on the iPad Pro 13″ M4: TLS and ATS on `.local` (line 5 of K1
+answers here too), the protocol (h2/h3), the LAN throughput, the four renderers' first frame / FPS / memory at
+1M/2M/5M triangles, the shader and picking checks, the pen's hover rate, sampling rate, palm rejection and latency,
+the list and Markdown numbers, the background polling duration. The renderer (D12) and the pen design (D10) are
+decided from these lines. All missing until then.
+
 ## Later modules
 
 Not started. E's bench (`bench.json`), the machine factor, the coupon's slice time, the iPad checklist for the web

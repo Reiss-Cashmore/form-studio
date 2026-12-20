@@ -109,7 +109,12 @@ The plan for everything below, with a deep dive per module and the agent's order
   cap off loopback, tests. TLS from Caddy in front (`tls internal`, its root installed on the iPad) once the web page
   should be a home-screen app; plain HTTP works in Safari until then (`form/web` uses no secure-context API).
 - **Phase 2, the touch pass on `form/web`**: layout, uploads from the Files app, downloads of `outputs/`, the
-  read-only Bench, checks and outputs panels.
+  the read-only Bench, checks and outputs panels. Kept as the browser fallback (a laptop over the tunnel).
+- **The iPad app is native** (decided 2026-12-20, `docs/plans/ipad/12-native-client.md`): a SwiftUI client built by
+  Xcode Cloud, installed through TestFlight, paired by the same link. Its first builds are a probe harness that posts
+  one report per run to the engine; the reports are kept under `<data>/probes/<name>/` (the engine routes
+  `POST /api/probe/<name>` and `GET /api/probe`; nothing else writes there, the newest 50 per name are kept). Read
+  them with `ls ~/FORM/probes/*/`.
 - The compat watch's slicer matrix is for official x86_64 builds; Debian's 2.9.2 is a version it has never sliced.
   Each slice's evidence already carries the version string the adapter reads (`version(app)`): say it.
 

@@ -77,8 +77,10 @@ limit trusts Caddy to set the header: never expose the engine's port directly wh
 
 ## 6. What is never allowed (unchanged, stated for the remote surface)
 
-- No route approves a release (rule 6): module B keeps `http_api.FORBIDDEN`'s refusal for any path matching
-  `approve`.
+- No *agent* approves a release (rule 6). Amended 2026-12-20 (README D11): a paired, authenticated client is the
+  person — the native app's Make mode approves with every gate of `Studio.approve` holding (warnings acknowledged,
+  failures blocking, the reason written). The threat this adds is a paired device approving; a paired device is
+  already the owner by §2, and revoking one is the rotation of §2. `form serve-api`'s `/v1` keeps its refusal.
 - No route sends a file to a printer or a service (rule 7): outputs are downloads; the person does the rest.
 - No physical result is recorded from the iPad except by the person through the existing tools (`record_physical_result`
   is an MCP tool; the page does not add a shortcut).

@@ -124,8 +124,11 @@ Pair on the iPad:  https://formstudio.local:8443/pair#token=<token>     (form se
 
 ## 4. Rules that bind
 
-- Rule 6: no route may approve a release; keep `http_api.FORBIDDEN`'s behaviour: refuse any path whose name matches
-  `approve` in remote mode as well.
+- Rule 6: no *agent* approves a release. **Amended 2026-12-20 (README D11, `12-native-client.md`)**: a paired,
+  authenticated client is the person — the native app's Make mode — so the guard does **not** refuse `approve` paths
+  any more; the route runs with every gate of `Studio.approve` holding, and an unauthenticated asker is 401 like any
+  other route. Unit E2 of `12-native-client.md` §5 makes the code so (until it lands, the code still refuses with
+  403, as built). `form serve-api`'s `/v1` keeps `http_api.FORBIDDEN` untouched.
 - Rule 7: no route sends anything to a printer or a service; nothing here adds one.
 - Rule 9: downloads stay whole paths under `outputs/` at head; the cookie changes who may fetch them, not what.
 - "Project mutations take `Studio.lock`": unchanged; the handler already goes through `Studio`.
@@ -149,6 +152,7 @@ public_url="https://formstudio.local:8443", max_body=64<<20, secure_cookie=True)
 | `remote`: `Host: formstudio.local`, `Origin: https://formstudio.local:8443` | 200 |
 | `remote`: `Host: formstudio.local`, `Origin: https://evil.example` | 403 |
 | `remote`: `Host: pi.hole` (neither loopback nor public) | 403 |
+| `remote`: `POST /api/projects/<unknown>/approve` with the bearer (E2) | 404 from the route, never the guard's 403; 401 without credentials |
 | `remote`: `GET /`, `GET /healthz` without credentials | 200, 200 |
 | `remote`: `POST /api/pair` with the right bearer | 200 and `Set-Cookie` with `HttpOnly`, `SameSite=Strict`, `Secure` |
 | `remote`: `POST /api/pair` with a wrong bearer | 401, no cookie |
