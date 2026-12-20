@@ -162,6 +162,55 @@ class RemoteMode(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertNotIn("set-cookie", headers)
 
+    # -- probe reports (form/probe.py) ------------------------------------------------------------------------
+    def test_a_probe_report_is_kept_listed_and_readable(self):
+        report = {"device": "iPad Pro 13-inch (M4)", "app": "1.2.1 (7472)", "custom_note": "kept",
+                  "results": [{"id": "tls", "status": "pass", "ms": 120}, {"id": "pen", "status": "skipped"}]}
+        status, _, body = self.req(self.srv, "POST", "/api/probe/build-7472", body=report, headers=self.bearer())
+        self.assertEqual(status, 201, body)
+        self.assertTrue(body["ok"])
+        self.assertTrue(body["file"].startswith("probes/build-7472/"))
+        status, _, body = self.req(self.srv, "GET", "/api/probe", headers=self.bearer())
+        self.assertEqual(status, 200, body)
+        row = next(r for r in body["reports"] if r["name"] == "build-7472")
+        self.assertEqual(row["summary"], {"pass": 1, "fail": 0, "skipped": 1, "total": 2})
+        self.assertEqual(row["device"], "iPad Pro 13-inch (M4)")
+        status, _, doc = self.req(self.srv, "GET", f"/api/probe/{row['name']}/{Path(row['file']).name}",
+                                  headers=self.bearer())
+        self.assertEqual(status, 200, doc)
+        self.assertEqual([r["id"] for r in doc["results"]], ["tls", "pen"])
+        self.assertEqual(doc["custom_note"], "kept")
+        self.assertIn("received_at", doc)
+        self.assertTrue(Path(self.tmp.name, "data", row["file"]).is_file(), "on disk under <data>/probes")
+
+    def test_a_probe_report_needs_credentials_and_a_good_shape(self):
+        status, _, _ = self.req(self.srv, "POST", "/api/probe/build-1", body={"results": []},
+                                headers={"X-Forwarded-For": "10.9.9.1"})
+        self.assertEqual(status, 401, "a probe report is an /api route like any other")
+        status, _, body = self.req(self.srv, "POST", "/api/probe/build-1", body={"results": []}, headers=self.bearer())
+        self.assertEqual(status, 201, body)
+        for bad in ("../elsewhere", "a" * 41, "with%20space", "", "-leading"):
+            status, _, body = self.req(self.srv, "POST", f"/api/probe/{bad}", body={"results": []}, headers=self.bearer())
+            self.assertIn(status, (400, 404), (bad, body))
+        status, _, body = self.req(self.srv, "POST", "/api/probe/build-1", body=b"", headers=self.bearer())
+        self.assertEqual(status, 400, body)
+        conn = HTTPConnection(*self.srv.server_address, timeout=20)
+        conn.putrequest("POST", "/api/probe/build-1")
+        for k, v in ({"Host": "127.0.0.1", "Content-Length": str((4 << 20) + 1)} | self.bearer()).items():
+            conn.putheader(k, v)
+        conn.endheaders()
+        r = conn.getresponse()
+        body = json.loads(r.read())
+        conn.close()
+        self.assertEqual(r.status, 413, body)
+        status, _, body = self.req(self.srv, "GET", "/api/probe?name=../..", headers=self.bearer())
+        self.assertEqual(status, 400, body)
+        status, _, body = self.req(self.srv, "GET", "/api/probe/build-1/..%2F..%2Fhttp_api_token.json",
+                                   headers=self.bearer())
+        self.assertEqual(status, 404, body)
+        status, _, body = self.req(self.srv, "GET", "/api/probe/build-1/nothing.json", headers=self.bearer())
+        self.assertEqual(status, 404, body)
+
     # -- the body cap ----------------------------------------------------------------------------------------
     def test_bodies_are_capped_in_remote_mode_only(self):
         big = b"x" * 5000

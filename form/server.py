@@ -340,6 +340,21 @@ def make_handler(st: Studio, remote: Remote | None = None):
                 return self._static(path)
             if path == "/api/activity":
                 return self._json({"events": st.activity_since(float(q.get("since") or 0)), "now": time.time()})
+            if path == "/api/probe":                          # probe reports a client posted (form/probe.py)
+                from . import probe
+                try:
+                    return self._json({"reports": probe.list_reports(st.root, str(q.get("name") or "") or None)})
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+            mpr = re.fullmatch(r"/api/probe/([A-Za-z0-9][A-Za-z0-9_-]{0,39})/([A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.json)",
+                               path)
+            if mpr:
+                from . import probe
+                try:
+                    f = probe.read(st.root, mpr.group(1), mpr.group(2))
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+                return self._send(200, f.read_bytes(), "application/json; charset=utf-8")
             md = re.fullmatch(r"/api/drafts/(draft-[0-9a-f]{1,32})", path)
             if md:                                      # the last stage a build made (Studio._draft_sink)
                 d = st.draft(md.group(1))
@@ -937,6 +952,21 @@ def make_handler(st: Studio, remote: Remote | None = None):
         # -- POST ----------------------------------------------------------
         def _post(self):
             path = urlparse(self.path).path
+            mpr = re.fullmatch(r"/api/probe/([A-Za-z0-9][A-Za-z0-9_-]{0,39})", path)   # a client's probe report (form/probe.py)
+            if mpr:
+                from . import probe
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = 0
+                if n > probe.MAX_BYTES:
+                    raise StudioError(f"A probe report is JSON of at most {probe.MAX_BYTES >> 20} MiB.", status=413)
+                raw = self.rfile.read(n) if n > 0 else b""
+                try:
+                    got = probe.save(st.root, mpr.group(1), raw)
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+                return self._json(got, 201)
             body = self._body()
             if path == "/api/pair":
                 return self._pair()
