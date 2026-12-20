@@ -1,0 +1,22 @@
+# Port 80 serves one thing: the root certificate as DER, so the iPad can fetch it before it trusts anything.
+http://formstudio.local {
+	handle /ca.cer {
+		root * /var/lib/form-studio
+		file_server
+	}
+	respond 404
+}
+
+# The engine itself: 127.0.0.1:4173 in remote mode, its own certificate from the internal CA, the Host passed through.
+formstudio.local:8443 {
+	tls internal
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/form-studio.log {
+			roll_size 20MiB
+			roll_keep 3
+		}
+		format json
+	}
+	reverse_proxy 127.0.0.1:4173
+}

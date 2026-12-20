@@ -86,6 +86,14 @@ ssh -N -L 4173:127.0.0.1:4173 pi@formstudio.local      # then http://127.0.0.1:4
 
 The iPad over the LAN needs the engine's remote mode (phase 1, below); an ssh app with port forwarding works meanwhile.
 
+### Token and log rotation
+
+- **If an iPad is lost (rotate the token):** `rm ~/FORM/http_api_token && systemctl --user restart form-studio`, then
+  `form serve --print-token` for each device (`docs/plans/ipad/07-security-privacy.md` §2).
+- **Caddy access log rotation:** `packaging/pi/caddy/form-studio.caddy` already rolls `/var/log/caddy/form-studio.log`
+  inside Caddy (`roll_size 20MiB`, `roll_keep 3`). Do not install a `logrotate` config for that file; two rotators
+  would fight.
+
 ## 4. Measure
 
 The one number that shapes everything else:

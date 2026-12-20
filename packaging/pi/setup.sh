@@ -5,6 +5,7 @@
 #   packaging/pi/setup.sh --check          # report what is missing; install nothing
 #   packaging/pi/setup.sh                  # ask before each step that installs something
 #   packaging/pi/setup.sh --yes            # no prompts (FORM_YES=1 is the same)
+#   packaging/pi/setup.sh --edge-only      # install only the Caddy TLS edge and export the CA root
 #   FORM_DIR=~/form-studio FORM_SOURCE=<git url> packaging/pi/setup.sh   # clone first into FORM_DIR (default: this checkout)
 #   FORM_DATA=~/FORM FORM_PORT=4173 packaging/pi/setup.sh                # what goes into studio.toml
 #
@@ -20,13 +21,15 @@ set -eu
 cd "$(dirname "$0")/../.."
 SELF=$PWD/packaging/pi
 CHECK=0
+EDGE_ONLY=0
 YES=${FORM_YES:-0}
 for a in "$@"; do
   case "$a" in
     --check) CHECK=1 ;;
+    --edge-only) EDGE_ONLY=1 ;;
     --yes|-y) YES=1 ;;
     -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
-    *) echo "setup.sh: unknown option $a (--check, --yes)" >&2; exit 2 ;;
+    *) echo "setup.sh: unknown option $a (--check, --yes, --edge-only)" >&2; exit 2 ;;
   esac
 done
 FORM_DIR=${FORM_DIR:-$PWD}
@@ -63,8 +66,9 @@ if [ "$mem_mb" -gt 0 ] && [ "$mem_mb" -lt 15000 ]; then
   echo "Note: ${mem_mb} MB RAM. The unit file sets FORM_KERNEL_WORKER_MB=1536 (two workers); add 2 GB of zram (apt install zram-tools), and stop the service while the whole test suite runs." >&2
 fi
 
+if [ "$EDGE_ONLY" = 0 ]; then
 # ---------------------------------------------------------------- apt packages
-PKGS="git curl build-essential xvfb prusa-slicer libgl1 libegl1 libxrender1 libxext6 libxi6 libsm6"
+PKGS="git curl build-essential xvfb prusa-slicer libgl1 libegl1 libxrender1 libxext6 libxi6 libsm6 caddy openssl"
 missing=""
 for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [ -n "$missing" ]; then
@@ -176,6 +180,48 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
 else
   echo "Note: no systemd user session here (ssh without one): skip the unit, or run 'loginctl enable-linger $USER' first." >&2
 fi
+fi
+
+# ---------------------------------------------------------------- Caddy TLS edge (module C)
+CADDY_SITE=/etc/caddy/Caddyfile.d/form-studio.caddy
+CADDY_MAIN=/etc/caddy/Caddyfile
+CA_CER=/var/lib/form-studio/ca.cer
+CA_ROOT=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
+if command -v caddy >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
+  if [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ]; then
+    need "Caddy TLS edge ($CADDY_SITE and $CA_CER)"
+  fi
+  if [ "$CHECK" = 0 ] && { [ "$EDGE_ONLY" = 1 ] || [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ]; }; then
+    if ask "Install Caddy TLS edge ($CADDY_SITE) and export CA root to $CA_CER (uses sudo)?"; then
+      sudo mkdir -p /etc/caddy/Caddyfile.d /var/lib/form-studio /var/log/caddy
+      sudo chown caddy:caddy /var/lib/form-studio /var/log/caddy
+      sudo cp "$SELF/caddy/form-studio.caddy" "$CADDY_SITE"
+      if ! grep -qE '^[[:space:]]*import[[:space:]]+Caddyfile\.d/\*\.caddy\b' "$CADDY_MAIN" 2>/dev/null; then
+        printf '\nimport Caddyfile.d/*.caddy\n' | sudo tee -a "$CADDY_MAIN" >/dev/null
+      fi
+      if systemctl is-active --quiet caddy; then
+        sudo systemctl reload caddy
+      else
+        sudo systemctl start caddy
+      fi
+      i=0
+      while ! sudo test -f "$CA_ROOT" && [ "$i" -lt 20 ]; do
+        sleep 0.5
+        i=$((i + 1))
+      done
+      if sudo test -f "$CA_ROOT"; then
+        sudo openssl x509 -in "$CA_ROOT" -outform DER -out "$CA_CER"
+        sudo chown caddy:caddy "$CA_CER"
+      else
+        echo "Note: $CA_ROOT did not appear within 10s; re-run --edge-only after Caddy initializes its internal CA." >&2
+      fi
+    fi
+  fi
+fi
+
+if [ "$EDGE_ONLY" = 1 ]; then
+  exit 0
+fi
 
 # ---------------------------------------------------------------- what Form Studio itself says
 if [ "$CHECK" = 1 ]; then
@@ -192,3 +238,6 @@ echo "  export FORM_CONFIG=$CONF"
 echo "  .venv/bin/python -m form serve                                        # http://127.0.0.1:$FORM_PORT on the Pi"
 echo "  ssh -N -L $FORM_PORT:127.0.0.1:$FORM_PORT $USER@<pi>                  # from a laptop, then http://127.0.0.1:$FORM_PORT"
 echo "  .venv/bin/python scripts/ci/bench.py run --out bench.json --skip-app  # the numbers that set the timeouts"
+bold "If an iPad is lost (rotate the token)"
+echo "  rm $FORM_DATA/http_api_token && systemctl --user restart form-studio"
+echo "  $FORM_DIR/.venv/bin/python -m form serve --print-token"

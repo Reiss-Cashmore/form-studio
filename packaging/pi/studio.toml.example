@@ -14,7 +14,7 @@ dir = "~/FORM"          # on the NVMe or USB SSD, never the SD card
 
 [printer]
 # What the checks use. form setup --check says when this differs from the slicer's machine preset and offers the fix.
-name = "Prusa MK4S 0.4 nozzle"
+name = "Original Prusa MK4S 0.4 nozzle"
 envelope_mm = [250, 210, 220]      # MK4/MK4S 250x210x220 · MK3S+ 250x210x210 · Mini+ 180x180x180 · Core One 250x220x270
 
 [slicer]
@@ -28,9 +28,9 @@ config_dir = "~/.config/PrusaSlicer"
 # The three presets, by their names in the vendor bundle. "auto" follows PrusaSlicer's own selection, which lives in a
 # PrusaSlicer.ini that only the program writes, so on a headless Pi they are set here. List the names with:
 #   grep -E '^\[(printer|print|filament):' /usr/share/PrusaSlicer/profiles/PrusaResearch.ini | grep -i mk4s
-machine = "Prusa MK4S 0.4 nozzle"
-process = "0.20mm QUALITY @MK4S"
-filament = "Prusament PLA @MK4S 0.4"
+machine = "Original Prusa MK4S 0.4 nozzle"
+process = "0.20mm STRUCTURAL @MK4S 0.4"
+filament = "Prusament PLA @MK4S"
 
 [chat]
 cli = "claude"          # the agent runs on the Pi (Node.js arm64); its key lives in the Pi's home
