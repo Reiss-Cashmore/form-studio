@@ -11,10 +11,17 @@ struct ServerSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://formstudio.local:8443", text: $text)
+                    TextField("https://formstudio.local:8443 or pairing link", text: $text)
                         .urlField()
                         .focused($fieldFocused)
                         .accessibilityIdentifier("engine-url")
+                        .onChange(of: text) { _, newValue in
+                            if let parsed = ServerSheet.parsePairingLink(newValue),
+                               let extractedToken = parsed.token {
+                                token = extractedToken
+                                text = parsed.url.absoluteString
+                            }
+                        }
                 } header: {
                     Text("Engine")
                 } footer: {
@@ -38,10 +45,22 @@ struct ServerSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        guard let parsed = ServerSheet.parse(text) else { return }
-                        ServerSettings.engineURL = parsed
-                        url = parsed
-                        ServerSettings.bearerToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard let parsed = ServerSheet.parsePairingLink(text) else { return }
+                        ServerSettings.engineURL = parsed.url
+                        url = parsed.url
+                        let finalToken = (parsed.token ?? token).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if finalToken.isEmpty {
+                            try? Keychain.delete(
+                                service: Keychain.defaultService,
+                                account: Keychain.bearerAccount
+                            )
+                        } else {
+                            try? Keychain.save(
+                                finalToken,
+                                service: Keychain.defaultService,
+                                account: Keychain.bearerAccount
+                            )
+                        }
                         dismiss()
                     }
                     .disabled(ServerSheet.parse(text) == nil)
@@ -49,21 +68,52 @@ struct ServerSheet: View {
             }
             .onAppear {
                 text = url.absoluteString
-                token = ServerSettings.bearerToken ?? ""
+                token = (try? Keychain.read(
+                    service: Keychain.defaultService,
+                    account: Keychain.bearerAccount
+                )) ?? ""
                 fieldFocused = true
             }
         }
     }
 
     static func parse(_ text: String) -> URL? {
+        parsePairingLink(text)?.url
+    }
+
+    static func parsePairingLink(_ text: String) -> (url: URL, token: String?)? {
         let candidate = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let u = URL(string: candidate),
-              let host = u.host, !host.isEmpty,
-              let scheme = u.scheme?.lowercased(),
+        guard var components = URLComponents(string: candidate),
+              let host = components.host, !host.isEmpty,
+              let scheme = components.scheme?.lowercased(),
               scheme == "https" else {
             return nil
         }
-        return u
+
+        var extractedToken: String?
+        if let fragment = components.fragment, !fragment.isEmpty {
+            var fragmentQuery = URLComponents()
+            fragmentQuery.percentEncodedQuery = fragment
+            if let tokenValue = fragmentQuery.queryItems?.first(where: { $0.name == "token" })?.value,
+               !tokenValue.isEmpty {
+                extractedToken = tokenValue
+            }
+        }
+
+        if extractedToken != nil || components.path == "/pair" {
+            if components.path == "/pair" {
+                components.path = ""
+            } else if components.path.hasSuffix("/pair") {
+                components.path = String(components.path.dropLast("/pair".count))
+            }
+            components.query = nil
+            components.fragment = nil
+        }
+
+        guard let baseURL = components.url else {
+            return nil
+        }
+        return (url: baseURL, token: extractedToken)
     }
 }
 
