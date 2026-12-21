@@ -40,7 +40,7 @@ own logic is interface and input (`12-native-client.md` §1).
 | D8 | **Deploy = a git checkout on the Pi** (a release tag, or the branch under test), `systemctl --user restart form-studio`, a smoke call, the iPad reloads. No update channel. | `docs/RELEASING.md`: one release line, no channels. "A test build" is a deployment choice, not a product channel. | `08-release-deploy.md` |
 | D9 | **Xcode Cloud is the build loop, and it is proved** (K1: build, signing, TestFlight, launch). Nobody who writes the Swift can run it, so **one build carries many experiments**: the first builds are a probe harness whose results are posted back to the engine. | The owner's choice (no Mac for now). About 15 minutes a build inside the 25 hours a month; every push to `pi-shell-spike` is a build, so only the integrator pushes it. | `12-native-client.md` §2 |
 | D10 | **Apple Pencil is the pointer, not a drawing tool, for now.** Hover, tap-to-select, gizmo drag, squeeze = tool. Sketch-to-feature, annotation and markup come later; nothing Pencil is *implemented* before the last phase — the probe build only measures. | The owner's choice; hover rate, sampling rate, palm rejection and latency decide the design. | `12-native-client.md` §4 |
-| D11 | **A paired, authenticated client may approve a release** (the native app's Make mode), with every gate of `Studio.approve` holding. | Rule 6 is about agents; the person approves in the app, and on the iPad the app is native. Module B's `approve` refusal goes (unit E2; not yet in the code). | `02-engine-remote.md` §4, `07-security-privacy.md` §6 |
+| D11 | **D11 (approved by the owner 2026-12-20):** a paired, authenticated client on `form serve` may approve a release, with every gate of `Studio.approve` holding (`override_failures` included); unauthenticated requests get 401, while `form serve-api`'s `/v1` keeps its 403 refusal of any `approve` path (AGENTS.md rule 6 is about agents). | Rule 6 is about agents; the person approves in the app, and on the iPad the app is native. | `02-engine-remote.md` §4, `07-security-privacy.md` §6 |
 | D12 | **The renderer is chosen by measurement.** SceneKit, RealityKit, Metal and WKWebView/three.js are all built into the probe harness: time to first frame, FPS, memory at 1M/2M/5M triangles, per-vertex shaders and hit-testing decide. | The Mac app's overlays (stress fields, DFM, scan deviation) are custom shaders over per-vertex data (`form/app/resultgeo.py`); which framework carries them on an M4 is an empirical question. | `12-native-client.md` §4 |
 
 ## 3. Modules
@@ -68,8 +68,8 @@ own logic is interface and input (`12-native-client.md` §1).
 |---|---|---|
 | 0 · Provision (exists) | A | `packaging/pi/setup.sh` ran; `form setup --check` lists the slicer; `scripts/ci/bench.py run --skip-app` wrote `bench.json` (the bench is still to run) |
 | 0.5 · Prove the pipeline (done) | K1 | the five lines of `11-native-shell.md` §0 in `RESULTS.md` (ATS on `.local` is line 5, pending module C) |
-| 1 · Remote mode (B on the branch; G, E2 open) | B, G, E2 | a token-bearing request from another machine is answered; without one it is 401; loopback unchanged; an authenticated client may approve; `tests.test_server_remote` green |
-| 2 · Edge (running on the Pi; C to commit) | C | `https://formstudio.local:8443/healthz` answers; the site file and its install step are in `packaging/pi/`; the iPad trusts the CA |
+| 1 · Remote mode (B, E2 on their branches; G open) | B, G, E2 | a token-bearing request from another machine is answered; without one it is 401; loopback unchanged; an authenticated client may approve; `tests.test_server_remote` green |
+| 2 · Edge (running on the Pi; C on its branch) | C | `https://formstudio.local:8443/healthz` answers; the site file and its install step are in `packaging/pi/`; the iPad trusts the CA |
 | 3 · Browser fallback (partly on the branch) | D | the laptop over the tunnel pairs, talks, uploads, downloads; `tests.test_web_client` green |
 | 4 · Probe builds | L §2–§4, E1, E4 | the harness app installs from TestFlight; "Run all" posts a report under `<data>/probes/`; every experiment has a status (missing written as missing) |
 | 5 · Decide | L §4 | the renderer and the pen design are written from the numbers into `RESULTS.md` and this plan |
@@ -87,8 +87,7 @@ background throughout. The pen is implemented last, after its experiments.
   designs). The native app is a client; its own logic is interface and input.
 - The desktop QML app against a remote engine (its bridge starts the engine in-process). The ssh tunnel serves a laptop today.
 - Sending files to a printer or a service from the Pi (`AGENTS.md` rule 7). Nothing in this plan does.
-- Approving a release *by an agent* over HTTP (rule 6). A paired person may, from the native app (D11); `form
-  serve-api`'s `/v1` keeps its refusal of any path carrying `approve`.
+- **D11 (approved by the owner 2026-12-20):** a paired, authenticated client on `form serve` may approve a release, with every gate of `Studio.approve` holding (`override_failures` included); unauthenticated requests get 401, while `form serve-api`'s `/v1` keeps its 403 refusal of any `approve` path (AGENTS.md rule 6 is about agents).
 - Pencil drawing features (sketch-to-feature, annotation, markup) before phase 8 (D10).
 
 ## 6. Rules that bind every module
@@ -97,9 +96,10 @@ From `AGENTS.md`: the kernel runs only in worker processes; software Form Studio
 
 ## 7. The deployment question, answered now
 
-**Yes, for this architecture: a test build of the iPad app is deployed without any macOS machine, Apple account or
-signing**, because the app is the engine's own web page. "Deploy" is `packaging/pi/deploy.sh <ref>` on the Pi; the
-iPad reloads, and the service worker picks up the new build on the next launch.
+**Yes for the browser fallback: a test build of `form/web` is deployed without any macOS machine, Apple account or
+signing.** The iPad app is native (D1), built by Xcode Cloud (module L); `form/web` is the browser fallback. "Deploy"
+of the fallback is `packaging/pi/deploy.sh <ref>` on the Pi; the browser reloads, and the service worker picks up the
+new build on the next launch.
 
 **And yes for the native app (module L)**: the paid programme is the owner's, the one-time setup is done, and
 Xcode Cloud builds every push to `pi-shell-spike` and TestFlight installs it on the iPad (proved 2026-12-18,

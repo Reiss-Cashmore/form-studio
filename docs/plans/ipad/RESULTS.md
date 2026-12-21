@@ -16,8 +16,7 @@ an iPad; Xcode 27.3 on a temporary Mac (macOS 26.6.1, Apple M3 Max) for the one-
 
 Workflow facts learned (now in `11-native-shell.md` §3.4): the artifact dropdown of a distribution post-action lists
 archives from **completed** builds, so the first archive run must precede adding the post-action; "Notarize" is a
-macOS concept and does not apply; the editor defaults new actions to macOS — set Platform iOS on each. The TestFlight
-build expires after 90 days (April 2027): re-run the workflow before then (`11-native-shell.md` §3.5).
+macOS concept and does not apply; the editor defaults new actions to macOS — set Platform iOS on each. The 2026-12-18 TestFlight build expires after 90 days (2027-03-18): re-run the workflow before then (`11-native-shell.md` §3.5).
 
 ## The Pi, as found on 2026-12-20 (measured on this Pi)
 

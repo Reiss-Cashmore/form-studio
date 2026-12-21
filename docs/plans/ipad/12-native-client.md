@@ -1,9 +1,8 @@
 # L · The native client: a SwiftUI app on the iPad, built by Xcode Cloud
 
-Status: **decided 2026-12-20** (README D1, D9–D12); nothing of the app exists yet beyond K1's spike (`shell/`, a
-WKWebView of the web client, its pipeline proved in `RESULTS.md`). The engine units E1 and E2 of §5 are open (a draft
-of both is in the Pi's `git stash` as `probe-wip`). This document is what the coordinator dispatches from: §2 the
-method, §3 the build loop, §4 the experiments, §5 the units, §6 the rules, §7 the owner's part.
+Status: **decided 2026-12-20** (README D1, D9–D12); the scaffold (A0) is on `pi-shell-spike`, and E1 and E2 are on
+their branches. This document is what the coordinator dispatches from: §2 the method, §3 the build loop, §4 the
+experiments, §5 the units, §6 the rules, §7 the owner's part.
 
 ## 1. What is decided
 
@@ -94,26 +93,26 @@ Cloud's simulator with no network), or nothing.
 | `pair` | Does pairing work end to end? | `POST /api/pair` → `HTTPCookieStorage` has `form_session` (HttpOnly, Secure, Max-Age); a cookie-only `/api/studio` → 200; no credentials → 401 | the client's auth model | engine, hand (the link) |
 | `keychain` | Is the token kept? | Keychain add → read → persist across relaunch (the next launch reports it) | the pairing design | engine |
 | `studio-decode` | How heavy is the studio state? | `/api/studio` bytes, `JSONDecoder` and `JSONSerialization` ms | the decode strategy | engine |
-| `view-decode` | How heavy is a design's view? | `/view` bytes, decode ms, triangle count, per-feature mesh count | the first-screen budget | engine, design |
-| `download` | How fast is the LAN? | `GET /file/outputs/…` of the STEP and the STL: bytes, s, MB/s | the 64 MiB cap; the laptop route for scans | engine, design |
+| `view-decode` | How heavy is a design's view? | `GET /api/projects/<id>/view`: bytes, decode ms, triangle count, per-feature mesh count | the first-screen budget | engine, design |
+| `download` | How fast is the LAN? | `GET /api/projects/<id>/file/outputs/<file>` of the STEP and the STL: bytes, s, MB/s | the 64 MiB cap; the laptop route for scans | engine, design |
 | `approve-guard` | Does the engine answer an authenticated approve? | `POST …/approve` on a design id that does not exist: 404 from the route (not the guard's 403); 401 without credentials. Never a real approve | that E2 is deployed | engine |
-| `background` | How long does polling continue in the background? | successful `/healthz` polls per second for 3 min after the owner leaves the app; when `beginBackgroundTask` ends | the "reconnecting" design; notifications | engine, hand |
-| `long-job` | A pipeline run from the iPad, to a notification | `POST …/run` → poll `/job/<id>`; a local notification on completion; total time | the job model on the client | engine, design, hand |
-| `render-scenekit` | SceneKit: first frame, FPS, memory | time to first `snapshot`, `CADisplayLink` FPS while orbiting, `phys_footprint`; at 1M/2M/5M triangles and the real view | D12 | nothing / engine |
-| `render-realitykit` | RealityKit: the same | `ModelEntity` from `MeshDescriptor`, time to first frame on screen, FPS, memory | D12 | nothing |
-| `render-metal` | A bare `MTKView`: the same | one draw call, depth-tested; FPS and memory at 1M/2M/5M | the floor for the others; the fallback | nothing |
-| `render-web` | WKWebView with the engine's own three.js viewer | time to the page's first rendered frame (a `webkit.messageHandlers` post), FPS while orbiting, memory | the web fallback's ceiling on this device | engine |
+| `background` | How long does polling continue in the background? | successful `/healthz` polls per second after the owner leaves the app, flushed incrementally to the report file; ends in the `expirationHandler` (iOS suspends after about 30 s, not three minutes) | the "reconnecting" design; notifications | engine, hand |
+| `long-job` | A pipeline run from the iPad, to a notification | `POST /api/projects/<id>/run` → poll `GET /api/projects/<id>/job/<id>`; a local notification on completion; total time | the job model on the client | engine, design, hand |
+| `render-scenekit` | SceneKit: first frame, frame rate, memory | time to the first render callback, render callbacks/s while orbiting (not GPU FPS), `phys_footprint`; at 1M/2M/5M triangles and the real view | D12 | nothing / engine |
+| `render-realitykit` | RealityKit: the same | `ModelEntity` from `MeshDescriptor`; first-frame and frame-time numbers as the API measures them (presentation timestamps/callbacks, labelled as what is counted), `phys_footprint` | D12 | nothing |
+| `render-metal` | A bare `MTKView`: the same | one draw call, depth-tested; render callbacks/s and `phys_footprint` at 1M/2M/5M | the floor for the others; the fallback | nothing |
+| `render-web` | WKWebView with the engine's own three.js viewer | time to the page's first rendered frame (a `webkit.messageHandlers` post), requestAnimationFrame callbacks/s while orbiting; memory written as missing (`phys_footprint` does not see WebContent's process) | the web fallback's ceiling on this device | engine |
 | `shader` | A per-vertex field on a custom shader | SceneKit `SCNShaderModifier` with a float attribute per vertex; a snapshot's pixel read differs across the attribute | whether the Mac app's overlays can be drawn | nothing |
 | `pick` | Picking and unprojection | `hitTest` at the view's centre → face index, world point, local coordinates; `unprojectPoint` | the selection and sketch planes | nothing |
-| `pen-hover` | Does the pen hover, and how often? | `UIPointerInteraction` region changes and pencil hover touches per second; hover → touch hand-off | the pointer design | pen, hand |
+| `pen-hover` | Does the pen hover, and how often? | `UIHoverGestureRecognizer` region changes and pencil hover touches per second (not `UIPointerInteraction`); hover → touch hand-off | the pointer design | pen, hand |
 | `pen-sampling` | How fast is the pen sampled? | `coalescedTouches` per `touchesMoved`, per second; force, azimuth, altitude ranges seen | ink smoothing, the latency budget | pen, hand |
-| `pen-palm` | What does palm rejection look like to the app? | finger touches seen during a pencil stroke, their areas and durations | finger = navigate, pen = act | pen, hand |
-| `pen-latency` | Touch to photon | a `CADisplayLink` ink trace: the touch's timestamp against the frame's that first drew it | the ink pipeline's budget | pen, hand |
+| `pen-palm` | What does palm rejection look like to the app? | finger touches seen during a pencil stroke, their areas and durations, and every `touchesCancelled` | finger = navigate, pen = act | pen, hand |
+| `pen-latency` | What is the pen's software pipeline latency? | a `CADisplayLink` ink trace: each coalesced touch's timestamp against the `targetTimestamp` of the first frame that drew it, labelled software pipeline latency (not touch-to-photon) | the ink pipeline's budget | pen, hand |
 | `list-scroll` | A long feed in SwiftUI `List` | 5 000 rich rows, a 5 s programmatic scroll: FPS, dropped frames, memory | Talk and Bench lists | nothing |
 | `collection-scroll` | The same rows in `UICollectionView` | the same numbers | List vs. a representable | nothing |
 | `markdown` | Reply text | 1 000 Markdown blocks: `AttributedString` parse + layout ms | the transcript renderer | nothing |
 | `layout` | The window at every width | `NavigationSplitView` columns at the current width, size classes, safe areas, scene sizes on resize; four orientations | the iPad layout | nothing, hand (rotate) |
-| `display` | The display | `maximumFramesPerSecond`, the trait collection's gesture performance | ProMotion for the viewer | nothing |
+| `display` | The display | `maximumFramesPerSecond` only (no gesture-performance API exists) | ProMotion for the viewer | nothing |
 | `keyboard` | The composer | a growing `textarea` with the on-screen keyboard: the safe-area change, the scroll view's bounce | the talk composer | hand |
 | `share` | A file out of the app | the downloaded STEP through `ShareLink` → Save to Files (observed) | outputs to Files | engine, design, hand |
 
@@ -127,11 +126,11 @@ are the integrator's.
 
 | Id | Unit | Owns | Depends on | Done when |
 |---|---|---|---|---|
-| **E1** | The report channel | `form/probe.py`, the routes in `form/server.py`, `tests/test_probe.py`, the probe cases of `tests/test_server_remote.py` | — | green. Known trap: the test server allows 3 auth failures a minute per peer, and an unauthenticated call in one test spends the budget of every test after it — clear the handler's failure list between tests (as the throttle case does) or give these cases their own server. |
+| **E1** | The report channel | `form/probe.py`, the routes in `form/server.py`, `tests/test_probe.py`, the probe cases of `tests/test_server_remote.py` | — | green. Known trap: the test server allows 3 auth failures a minute per peer, and an unauthenticated call in one test spends the budget of every test after it — give every unauthenticated test its own `X-Forwarded-For` value, or run the probe tests on their own server. |
 | **E2** | Approve over remote mode | `_guard` in `form/server.py`, the approve case, `02-engine-remote.md` §4, `07-security-privacy.md` §6, `docs/HTTP_API.md`'s note | — | authenticated approve on an unknown design → 404 from the route; unauthenticated → 401; the three documents say the same words and name D11 |
-| **E3** | Pi deployment, module C in the repo | `~/.config/form-studio/studio.toml`, `packaging/pi/studio.toml.example`, `packaging/pi/caddy/`, `packaging/pi/setup.sh`, `packaging/pi/README.md` | — | `allow_remote = true`, `public_url = "https://formstudio.local:8443"`; presets `Original Prusa MK4S 0.4 nozzle`, `Prusament PLA @MK4S`, the process a flagged placeholder until the owner says SPEED or STRUCTURAL; the Caddy site file (as it runs on the Pi) committed and installed by `setup.sh` with a yes; `systemctl --user start form-studio` and `curl -sk https://formstudio.local:8443/healthz` → 200; `http_api_token` 0600 |
+| **E3** | Pi deployment, module C in the repo | `~/.config/form-studio/studio.toml`, `packaging/pi/studio.toml.example`, `packaging/pi/caddy/`, `packaging/pi/setup.sh`, `packaging/pi/README.md` | — | `allow_remote = true`, `public_url = "https://formstudio.local:8443"`; presets `Original Prusa MK4S 0.4 nozzle`, `Prusament PLA @MK4S`, process `0.20mm STRUCTURAL @MK4S 0.4` (owner's choice); the Caddy site file (as it runs on the Pi) committed and installed by `setup.sh` with a yes; `systemctl --user start form-studio` and `curl -sk https://formstudio.local:8443/healthz` → 200; `http_api_token` 0600 |
 | **E4** | Sample designs | `~/FORM` through the CLI | E3 | coupon, gridfinity bin and vase created and pipelined with a slice; `output_files` to download |
-| **A0** | **The scaffold — the gate** | `shell/project.yml`, `shell/Sources/Core/*` (Experiment, Result, Report, ReportStore, the Engine protocol, Registry), `shell/Sources/App/*` (the list, a detail, Run all, the report), `ServerSettings.swift`, the smoke test's skeleton | — | **built alone and green in Xcode Cloud before anything lands on it.** A broken skeleton fails every later unit's build; one cycle buys isolation. |
+| **A0** | **The scaffold — the gate** | `shell/project.yml`, `shell/Sources/Core/*` (Experiment, ExperimentResult, Report, ReportStore, the Engine protocol, Registry), `shell/Sources/App/*` (the list, a detail, Run all, the report), `ServerSettings.swift`, the smoke test's skeleton | — | **built alone and green in Xcode Cloud before anything lands on it.** A broken skeleton fails every later unit's build; one cycle buys isolation. |
 | **A1** | Networking and pairing | `Core/Engine.swift` (the implementation), `Core/Keychain.swift`, `Experiments/Network.swift` | A0 | `dns`, `tls`, `pair`, `keychain` report; the server sheet takes a pasted pairing link |
 | **A2** | Data experiments | `Experiments/Data.swift` | A0, E1, E2 | `studio-decode`, `view-decode`, `download`, `approve-guard`, `background`, `long-job` report |
 | **A3** | The renderer bake-off | `Sources/Rendering/*`, `Experiments/Renderer.swift` | A0 | the four `render-*` rows, `shader`, `pick`, each at 1M/2M/5M triangles and the real view. Splittable four ways, one file each. The most compile-fragile unit: the most conservative writer, or four. |
@@ -159,10 +158,11 @@ each on its own branch from the A0 result. **Wave 3:** I1, I2 — then the app's
 ## 7. Only the owner can
 
 - Xcode Cloud: enable the **Test** action on the iPad Pro 13″ M4 simulator; set the start condition to manual.
+- Install `http://formstudio.local/ca.cer` on the iPad and enable full trust for the root under Settings > General >
+  About > Certificate Trust Settings, before the first engine experiment.
 - Install from TestFlight; put the pairing link on the iPad (`form serve --print-token` on the owner's terminal).
 - Run "Run all"; the pen strokes; leave the app for the background experiments; rotate the iPad; observe the Local
   Network prompt once.
-- The MK4S 0.20 mm print profile for slicing: `SPEED` or `STRUCTURAL`.
 
 ## 8. Rules that bind
 

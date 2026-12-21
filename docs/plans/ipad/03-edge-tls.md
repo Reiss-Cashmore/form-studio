@@ -59,9 +59,21 @@ formstudio.local:8443 {
 
 `/etc/caddy/Caddyfile` imports `Caddyfile.d/*.caddy` on the Debian package (check the file; if it does not, add
 `import Caddyfile.d/*.caddy`). The root certificate lives under the `caddy` user's data directory
-(`/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt` on the Debian package): `setup.sh` converts it
-once after the first `caddy start` (`openssl x509 -in root.crt -outform DER -out /var/lib/form-studio/ca.cer`).
-The log file directory must exist and be writable by `caddy`.
+(`/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt` on the Debian package): `setup.sh` waits for it
+after reloading Caddy (Caddy writes `root.crt` only after loading a `tls internal` site) and converts it once
+(`openssl x509 -in root.crt -outform DER -out /var/lib/form-studio/ca.cer`). The log file directory must exist and be
+writable by `caddy`.
+
+The exact `sudo` commands `setup.sh` runs for this step:
+
+- `sudo mkdir -p /etc/caddy/Caddyfile.d /var/lib/form-studio /var/log/caddy`
+- `sudo chown caddy:caddy /var/lib/form-studio /var/log/caddy`
+- `sudo cp packaging/pi/caddy/form-studio.caddy /etc/caddy/Caddyfile.d/form-studio.caddy`
+- `sudo tee -a /etc/caddy/Caddyfile` (only if `import Caddyfile.d/*.caddy` is missing)
+- `sudo systemctl reload caddy` (or `sudo systemctl start caddy` if inactive)
+- `sudo test -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`
+- `sudo openssl x509 -in /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt -outform DER -out /var/lib/form-studio/ca.cer`
+- `sudo chown caddy:caddy /var/lib/form-studio/ca.cer`
 
 ### 3.2 The iPad, once
 
@@ -93,9 +105,10 @@ and shows these steps.
 
 ## 5. Rules that bind
 
-- Privacy: Caddy's log holds IPs, paths and statuses; it is local to the Pi and rotates (`logrotate` config for
-  `/var/log/caddy/*.log`, keep 7 days). Never log the pairing link: it appears only in the fragment, which never
-  reaches a server.
+- Privacy: Caddy's log holds IPs, paths and statuses; it is local to the Pi and rotates via Caddy's own `log` block
+  in `packaging/pi/caddy/form-studio.caddy` (`roll_size 20MiB`, `roll_keep 3`). Do not also install a `logrotate`
+  config for `/var/log/caddy/form-studio.log` (two rotators would fight). Never log the pairing link: it appears only
+  in the fragment, which never reaches a server.
 - The token never appears in a Caddy log: the fragment is client-side, the header is not logged by Caddy by default,
   and the engine's own access line drops the query string (module B §2.7).
 
