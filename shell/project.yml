@@ -54,6 +54,44 @@ targets:
         NSCameraUsageDescription: Take a photo to attach to a conversation.
         NSPhotoLibraryUsageDescription: Attach a picture from your photo library.
         ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: STEP model
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.neurio.formstudio.step]
+          - CFBundleTypeName: STL model
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.neurio.formstudio.stl]
+          - CFBundleTypeName: 3MF model
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.neurio.formstudio.3mf]
+          - CFBundleTypeName: G-code
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.neurio.formstudio.gcode]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.neurio.formstudio.step
+            UTTypeDescription: STEP model
+            UTTypeConformsTo: [public.data, public.item]
+            UTTypeTagSpecification: { public.filename-extension: [step, stp] }
+          - UTTypeIdentifier: com.neurio.formstudio.stl
+            UTTypeDescription: STL mesh
+            UTTypeConformsTo: [public.data, public.item]
+            UTTypeTagSpecification: { public.filename-extension: [stl] }
+          - UTTypeIdentifier: com.neurio.formstudio.3mf
+            UTTypeDescription: 3MF mesh
+            UTTypeConformsTo: [public.data, public.composite-content]
+            UTTypeTagSpecification: { public.filename-extension: [3mf] }
+          - UTTypeIdentifier: com.neurio.formstudio.gcode
+            UTTypeDescription: G-code
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification: { public.filename-extension: [gcode] }
+        CFBundleURLTypes:
+          - CFBundleURLName: com.neurio.formstudio
+            CFBundleURLSchemes: [formstudio]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.neurio.formstudio

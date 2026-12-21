@@ -10,10 +10,10 @@ experiments, §5 the units, §6 the rules, §7 the owner's part.
 |---|---|
 | Native or web | **Native SwiftUI app is the product.** `form/web` stays as the browser fallback (laptop over the tunnel). |
 | Build loop | **Xcode Cloud only** for now. Nobody who writes the Swift can run it. |
-| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** Viable by build 8: hover 39.35 events/s, coalesced sampling 110.6 callbacks/s (220.4 touches/s), software pipeline latency median 13.98 ms, no finger touch during the stroke; touch-to-photon missing (`RESULTS.md`). |
+| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** Viable by build 8: hover 59.91 events/s, coalesced sampling 120.2 callbacks/s (240.2 touches/s), software pipeline latency median 10.99 ms, no finger touch during the stroke; touch-to-photon missing (`RESULTS.md`). |
 | Approve from the iPad | **Yes.** A paired, authenticated client may approve, with every gate of `Studio.approve` holding (unit E2). |
 | Target | **iPad Pro 13″ M4, iPadOS 27.** |
-| Renderer | **SceneKit**, chosen by build 8 (D12): 111.67/119.59/119.36 render callbacks/s at 1M/2M/5M synthetic triangles, per-vertex shader field differs, hit-test and unproject work; RealityKit's scene updates ran at about half the display rate (58.76–60.31/s), Metal is the floor and fallback (its 2M run dipped to 90.85 draw callbacks/s), WKWebView and the real-view rows were not measured (`-1202`). |
+| Renderer | **SceneKit**, chosen by build 8 (D12): 115.38 render callbacks/s (11.96 ms first frame) on the real `bin` view and 109.27/119.56/119.33/s at 1M/2M/5M synthetic triangles, per-vertex shader field differs, hit-test and unproject work; RealityKit's scene updates ran at about half the display rate (58.32–59.99/s synthetic, 58.76/s real view), Metal is the floor and fallback (81.3/32.53/88.05 draw callbacks/s synthetic, 97.15/s real view), and WKWebView managed 24.73 `requestAnimationFrame` callbacks/s after disabling HTTP/3 at Caddy resolved the earlier `-1202` failures. |
 
 What the Mac app is, in numbers, so "the same experience" has a size: 37,868 lines of QML in 287 components (Home,
 Workspace, Bench, the sketch editor on the part, the gizmo, print simulation, Release, eight Settings pages, Talk)

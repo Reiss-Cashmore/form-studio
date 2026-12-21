@@ -123,6 +123,10 @@ struct ContentView: View {
                     }
                 }
 
+                Section {
+                    NavigationLink("Diagnostics") { DiagnosticsView() }
+                }
+
                 Section("Experiments") {
                     ForEach(Registry.all, id: \.id) { experiment in
                         let result = runner.resultsByID[experiment.id]
