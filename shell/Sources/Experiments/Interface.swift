@@ -66,7 +66,7 @@ private final class DisplayLinkTracker: NSObject {
     private var deltasMs: [Double] = []
 
     func start() {
-        stop()
+        _ = stop()
         firstTimestamp = nil
         lastTimestamp = nil
         callbackCount = 0

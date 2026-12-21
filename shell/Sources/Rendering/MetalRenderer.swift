@@ -213,7 +213,7 @@ struct MetalRenderExperiment: Experiment {
                 return .failure("Could not allocate Metal vertex or index buffer")
             }
 
-            let library = try device.makeLibrary(source: Self.metalShaderSource, options: nil)
+            let library = try await device.makeLibrary(source: Self.metalShaderSource, options: nil)
             guard let vertexFunc = library.makeFunction(name: "probeVertex"),
                   let fragmentFunc = library.makeFunction(name: "probeFragment") else {
                 return .failure("Could not find Metal shader functions")
@@ -235,7 +235,7 @@ struct MetalRenderExperiment: Experiment {
             pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
             pipelineDescriptor.depthAttachmentPixelFormat = .depth32Float
 
-            let pipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
+            let pipelineState = try await device.makeRenderPipelineState(descriptor: pipelineDescriptor)
 
             let depthDescriptor = MTLDepthStencilDescriptor()
             depthDescriptor.depthCompareFunction = .less

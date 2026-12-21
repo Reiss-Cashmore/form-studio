@@ -592,7 +592,7 @@ final class InkCanvas: UIView {
             tapAction = "showColorPalette"
         case .showInkAttributes:
             tapAction = "showInkAttributes"
-        @unknown default:
+        default:
             tapAction = "unknown(\(UIPencilInteraction.preferredTapAction.rawValue))"
         }
         let pencilOnly = UIPencilInteraction.prefersPencilOnlyDrawing

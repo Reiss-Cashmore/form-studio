@@ -791,7 +791,7 @@ private final class BackgroundPollCoordinator {
     private var pollsTotal = 0
     private var pollsOK = 0
 
-    init(experimentID: String, question: String) {
+    nonisolated init(experimentID: String, question: String) {
         self.experimentID = experimentID
         self.question = question
     }
