@@ -77,10 +77,7 @@ limit trusts Caddy to set the header: never expose the engine's port directly wh
 
 ## 6. What is never allowed (unchanged, stated for the remote surface)
 
-- No *agent* approves a release (rule 6). Amended 2026-12-20 (README D11): a paired, authenticated client is the
-  person — the native app's Make mode approves with every gate of `Studio.approve` holding (warnings acknowledged,
-  failures blocking, the reason written). The threat this adds is a paired device approving; a paired device is
-  already the owner by §2, and revoking one is the rotation of §2. `form serve-api`'s `/v1` keeps its refusal.
+- **D11 (approved by the owner 2026-12-20):** a paired, authenticated client on `form serve` may approve a release, with every gate of `Studio.approve` holding (`override_failures` included); unauthenticated requests get 401, while `form serve-api`'s `/v1` keeps its 403 refusal of any `approve` path (AGENTS.md rule 6 is about agents).
 - No route sends a file to a printer or a service (rule 7): outputs are downloads; the person does the rest.
 - No physical result is recorded from the iPad except by the person through the existing tools (`record_physical_result`
   is an MCP tool; the page does not add a shortcut).

@@ -80,8 +80,7 @@ Errors are `{"error": {"code", "message", "hint", "details"}}`. The hint is the 
 - **CORS off.** No CORS headers are sent and preflights are refused. `--cors-origin https://example.test` allows one
   exact origin.
 - **Body limit.** 8 MiB by default (`--max-body`); chunked bodies are refused.
-- **The same gates as MCP.** The API calls the tools, so their refusals hold: approval happens only in Form Studio,
-  by a person. No tool approves a release, and any tool name or path containing `approve` is refused with 403.
+- **The same gates as MCP.** The API calls the tools, so their refusals hold: no tool approves a release, and any tool name or path on `/v1` containing `approve` is refused with 403. **D11 (approved by the owner 2026-12-20):** a paired, authenticated client on `form serve` may approve a release, with every gate of `Studio.approve` holding (`override_failures` included); unauthenticated requests get 401, while `form serve-api`'s `/v1` keeps its 403 refusal of any `approve` path (AGENTS.md rule 6 is about agents).
 - The token is never logged. `FORM_API_LOG=1` logs the method and path only.
 
 ## Limits

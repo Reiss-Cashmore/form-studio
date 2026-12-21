@@ -27,10 +27,12 @@ WEB = Path(__file__).resolve().parent / "web"
 # ---- remote mode (docs/plans/ipad/02-engine-remote.md) ---------------------------------------------------------
 # The engine answers a network behind a TLS edge (or on it) only when `serve()` was started with [server]
 # allow_remote: a bearer token is then required on every /api request, the Host and Origin may name the public
-# address, bodies are capped, and a release is never approved over the network (AGENTS.md rule 6). The desktop app
+# address and bodies are capped. A paired, authenticated client is the person (the native iPad app's Make mode,
+# docs/plans/ipad/12-native-client.md): the approve routes answer it as the desktop app's own screen does, with
+# every gate of Studio.approve holding (warnings acknowledged, failures blocking); an unauthenticated asker is 401
+# like any other route (AGENTS.md rule 6 is about agents, and no tool approves). The desktop app
 # (form/app/main.py) never passes a Remote: its engine is loopback, whatever studio.toml says.
 _LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
-_APPROVE_PATH = re.compile(r"approve", re.I)      # as form/http_api.py FORBIDDEN: no route approves over the network
 _COOKIE = "form_session"
 _STARTED = time.time()
 
@@ -303,9 +305,6 @@ def make_handler(st: Studio, remote: Remote | None = None):
             try:
                 if not self._check_host_origin():
                     return
-                if remote and _APPROVE_PATH.search(urlparse(self.path).path):
-                    return self._refuse(403, "forbidden",
-                                        "A release is approved on this computer's own screen, never over the network.")
                 if not self._authenticate():
                     return
                 fn()

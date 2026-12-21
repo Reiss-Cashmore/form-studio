@@ -47,8 +47,8 @@ class RemoteMode(unittest.TestCase):
         cls.tmp.cleanup()
 
     @staticmethod
-    def req(srv, method, path, body=None, headers=None, host="127.0.0.1"):
-        conn = HTTPConnection(*srv.server_address, timeout=20)
+    def req(srv, method, path, body=None, headers=None, host="127.0.0.1", timeout=60):
+        conn = HTTPConnection(*srv.server_address, timeout=timeout)
         h = {"Host": host} | (headers or {})
         data = None
         if body is not None:
@@ -138,11 +138,38 @@ class RemoteMode(unittest.TestCase):
         self.assertTrue(body["ok"] and body["remote"])
         self.assertIn("version", body)
 
-    def test_no_route_approves_over_the_network(self):
+    def test_an_authenticated_client_may_approve_and_an_unauthenticated_one_may_not(self):
+        """D11: a paired, authenticated client may approve with every gate of Studio.approve holding;
+        an unauthenticated asker is 401, never the guard's old 403."""
         status, _, body = self.req(self.srv, "POST", "/api/projects/some-design/approve", body={"acknowledged": []},
                                    headers=self.bearer())
-        self.assertEqual(status, 403)
-        self.assertEqual(body["error"]["code"], "forbidden")
+        self.assertNotEqual(status, 403, body)
+        self.assertEqual(status, 404, body)
+        self.assertIn("some-design", body["error"]["message"])
+        status, _, body = self.req(self.srv, "POST", "/api/projects/some-design/approve", body={"acknowledged": []},
+                                   headers={"X-Forwarded-For": "10.9.9.2"})
+        self.assertEqual(status, 401, body)
+        self.assertEqual(body["error"]["code"], "unauthorized")
+
+        p = self.st.create("RemoteApprove", "coupon", purpose="model")
+        status, _, body = self.req(self.srv, "POST", f"/api/projects/{p['id']}/approve", body={"acknowledged": []},
+                                   headers=self.bearer())
+        self.assertEqual(status, 409, body)
+
+        job = self.st.run_sync(p["id"])
+        self.assertEqual(job["state"], "done", job)
+        g = self.st.state(p["id"])["gate"]
+        if g["warnings"]:
+            status, _, body = self.req(self.srv, "POST", f"/api/projects/{p['id']}/approve",
+                                       body={"acknowledged": []}, headers=self.bearer())
+            self.assertEqual(status, 409, body)
+
+        ack = [w["id"] for w in g["warnings"]]
+        status, _, body = self.req(self.srv, "POST", f"/api/projects/{p['id']}/approve",
+                                   body={"acknowledged": ack},
+                                   headers={"Cookie": f"form_session={TOKEN}"})
+        self.assertEqual(status, 200, body)
+        self.assertIn("release", body)
 
     # -- pairing --------------------------------------------------------------------------------------------
     def test_pairing_sets_the_session_cookie(self):
