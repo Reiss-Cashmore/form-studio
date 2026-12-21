@@ -78,8 +78,9 @@ struct Report: Codable, Equatable, Identifiable, Sendable {
 
         var systemInfo = utsname()
         uname(&systemInfo)
+        let machineCapacity = MemoryLayout.size(ofValue: systemInfo.machine)
         let machineModel = withUnsafePointer(to: &systemInfo.machine) { ptr in
-            ptr.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: systemInfo.machine)) { cStr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: machineCapacity) { cStr in
                 String(cString: cStr)
             }
         }
