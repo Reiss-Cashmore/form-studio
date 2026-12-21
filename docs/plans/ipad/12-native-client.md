@@ -10,10 +10,10 @@ experiments, §5 the units, §6 the rules, §7 the owner's part.
 |---|---|
 | Native or web | **Native SwiftUI app is the product.** `form/web` stays as the browser fallback (laptop over the tunnel). |
 | Build loop | **Xcode Cloud only** for now. Nobody who writes the Swift can run it. |
-| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** |
+| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** Viable by build 8: hover 39.35 events/s, coalesced sampling 110.6 callbacks/s (220.4 touches/s), software pipeline latency median 13.98 ms, no finger touch during the stroke; touch-to-photon missing (`RESULTS.md`). |
 | Approve from the iPad | **Yes.** A paired, authenticated client may approve, with every gate of `Studio.approve` holding (unit E2). |
 | Target | **iPad Pro 13″ M4, iPadOS 27.** |
-| Renderer | Undecided by design: the probe build measures four and the numbers pick (D12). |
+| Renderer | **SceneKit**, chosen by build 8 (D12): 111.67/119.59/119.36 render callbacks/s at 1M/2M/5M synthetic triangles, per-vertex shader field differs, hit-test and unproject work; RealityKit's scene updates ran at about half the display rate (58.76–60.31/s), Metal is the floor and fallback (its 2M run dipped to 90.85 draw callbacks/s), WKWebView and the real-view rows were not measured (`-1202`). |
 
 What the Mac app is, in numbers, so "the same experience" has a size: 37,868 lines of QML in 287 components (Home,
 Workspace, Bench, the sketch editor on the part, the gizmo, print simulation, Release, eight Settings pages, Talk)
@@ -118,6 +118,12 @@ Cloud's simulator with no network), or nothing.
 
 Cloud tests (A6) cover `report`, `geometry` (with a recorded sample) and the harness UI on the simulator; everything
 with "engine", "design", "hand" or "pen" runs only on the owner's iPad.
+
+Build 8 (2026-12-21, iPad Pro 13-inch M4, iPadOS 27.3) measured the renderer rows at 1M/2M/5M synthetic triangles,
+`shader`, `pick`, the four `pen-*` rows, `list-scroll`, `collection-scroll`, `markdown`, `layout` (one observation),
+`keyboard`, `display`, `report`, `geometry`, `dns` and `keychain`; it could not measure the real-view renderer rows,
+`render-web`, `download`, `long-job`, `share`, `pair`, TLS or `background` because the private CA was untrusted
+(`-1202`), no bearer token existed, and the app was never backgrounded — see `RESULTS.md`.
 
 ## 5. The units (what the coordinator dispatches)
 
