@@ -11,6 +11,14 @@ final class ProbeRunner: ObservableObject {
     /// Populated by unit A1 when the Engine implementation is wired in.
     var engine: Engine?
 
+    func configureEngine(url: URL = ServerSettings.engineURL) {
+        let token = try? Keychain.read(
+            service: Keychain.defaultService,
+            account: Keychain.bearerAccount
+        )
+        engine = FormEngine(baseURL: url, bearerToken: token)
+    }
+
     func loadSavedReports() {
         _ = ReportStore.shared.finalizeCrashedRunIfNeeded()
         savedReports = ReportStore.shared.loadAll()
@@ -45,6 +53,37 @@ final class ProbeRunner: ObservableObject {
             report.results.append(result)
             if let started {
                 latestReportURL = try? ReportStore.shared.commitStep(report, filename: started.filename)
+            }
+        }
+
+        if !onlyLogic, let engine {
+            let postStart = Date()
+            do {
+                let response = try await engine.postProbe(report, name: report.name)
+                let elapsedMs = max(0, Int(Date().timeIntervalSince(postStart) * 1000))
+                let ok = (200..<300).contains(response.response.statusCode)
+                let postResult = ExperimentResult(
+                    id: "post-probe",
+                    question: "Did the harness post the report to the engine?",
+                    status: ok ? .pass : .fail,
+                    durationMs: elapsedMs,
+                    metrics: ["status_code": .number(Double(response.response.statusCode))],
+                    samples: [],
+                    notes: "POST /api/probe/\(report.name) -> HTTP \(response.response.statusCode)"
+                )
+                report.results.append(postResult)
+            } catch {
+                let elapsedMs = max(0, Int(Date().timeIntervalSince(postStart) * 1000))
+                let postResult = ExperimentResult(
+                    id: "post-probe",
+                    question: "Did the harness post the report to the engine?",
+                    status: .fail,
+                    durationMs: elapsedMs,
+                    metrics: [:],
+                    samples: [],
+                    notes: "POST /api/probe/\(report.name) failed: \(error.localizedDescription)"
+                )
+                report.results.append(postResult)
             }
         }
 
@@ -141,10 +180,13 @@ struct ContentView: View {
                     .accessibilityIdentifier("run-all")
                 }
             }
-            .sheet(isPresented: $showSettings) {
+            .sheet(isPresented: $showSettings, onDismiss: {
+                runner.configureEngine(url: engineURL)
+            }) {
                 ServerSheet(url: $engineURL)
             }
             .task {
+                runner.configureEngine(url: engineURL)
                 runner.loadSavedReports()
                 if ProcessInfo.processInfo.arguments.contains("-probe-smoke") && !didRunSmoke {
                     didRunSmoke = true
