@@ -29,6 +29,28 @@ PrusaSlicer 2.9.2+dfsg-1. The engine boots on a scratch config: `/healthz` in ab
 nozzle` → `Original Prusa MK4S 0.4 nozzle`; `Prusament PLA @MK4S 0.4` → `Prusament PLA @MK4S`; and the MK4S has no
 `0.20mm QUALITY` print profile at 0.4 — SPEED or STRUCTURAL, the owner's choice).
 
+## F · Slicing on the Pi (measured 2026-12-21)
+
+PrusaSlicer 2.9.2+dfsg-1 (Debian arm64) at `/usr/bin/prusa-slicer` sliced three designs on this Pi with no
+`DISPLAY` and no Xvfb wrapper (the seeded wrapper `~/.local/bin/prusa-slicer-cli` was unused). Each line is the
+slice step's wall time from the pipeline run's own `steps` and the layer count from the slice:
+
+| Design | Command (serving config and data) | Slice wall time | Layers | Slicer / machine | Evidence |
+|---|---|---|---|---|---|
+| coupon | `form run coupon` | 0.734 s | 50 | PrusaSlicer 2.9.2, arm64 | simulation by the slicer (record: `slicer_name: PrusaSlicer`, `slicer_version: 2.9.2`, `evidence: simulated`) |
+| 2×2 gridfinity bin | `form run --force bin` | 6.166 s | 230 | PrusaSlicer 2.9.2, arm64 | simulation by the slicer (same record fields; one warning: print stability issues) |
+| vase | `form run --force vase` | 3.235 s | 750 | PrusaSlicer 2.9.2, arm64 | simulation by the slicer (same record fields) |
+
+The slice record at commit 62422bb has no architecture field: arm64 is from the host and package (`uname -m` →
+aarch64, `dpkg --print-architecture` → arm64, the `prusa-slicer` package Architecture arm64), not from
+`artifacts/slice/<key>/meta.json`. The adapter now writes `slicer_arch` (`arm64`) into the slice record. The G-code
+headers name `PrusaSlicer 2.9.2`; the record's `time_s` is the slicer's print estimate, not the slice wall time.
+
+The first-slice `verify(project)` results: coupon `done: true`, vase `done: true`; the bin is **not done**
+(`done: false`) — its open FAIL is `Thinnest wall: 1.20 mm (min 1.20 mm) [computed]` (1.20 mm equals the 1.20 mm
+minimum), with a WARN `Fit outside its tolerance window: 90% modelled (min 95%) [model]` (a statistical model). The
+bin was not changed; its slice and outputs still exist.
+
 ## L · the probe build
 
 Not started. Decided 2026-12-20 (`12-native-client.md`). Every experiment's line is written here from the report
@@ -40,5 +62,5 @@ decided from these lines. All missing until then.
 
 ## Later modules
 
-Not started. E's bench (`bench.json`), the machine factor, the coupon's slice time, the iPad checklist for the web
-client: all missing until the Pi work begins.
+Not started. E's bench (`bench.json`), the machine factor, the iPad checklist for the web client: all missing; the
+coupon's slice time is measured in F above.

@@ -496,6 +496,7 @@ class StandInSlices(unittest.TestCase):
         info = slicer.slice_stl(r, self.stl, self.d / "out", timeout=60)
         self.assertEqual((info["time_s"], info["filament_g"], info["layers"]), (751, 1.56, 3))
         self.assertEqual(info["slicer_version"], "2.9.7")
+        self.assertEqual(info["slicer_arch"], prusa.machine_arch())
         self.assertIsNone(info["threemf"])                            # the project 3MF is not sliced data
         self.assertEqual(info["project_3mf"], "project.3mf")
         bad = self.script('print("Error: Objects could not fit on the bed", file=sys.stderr); sys.exit(1)\n')
