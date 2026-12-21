@@ -100,7 +100,9 @@ Module B's table covers auth, Host/Origin, body cap and rate limit. Add here: `t
 `tests/test_security_headers.py`; design data must not land in a browser cache or a service worker); the cookie
 attributes on `/api/pair` (proved by `tests/test_security_headers.py`). And a test that the unit file
 (`packaging/pi/form-studio.service`) names the three privacy switches (proved by `tests/test_packaging_pi.py`): the
-policy is checked where it is written, not only where it is read.
+policy is checked where it is written, not only where it is read. The build-8 `-1202` TLS failures were not a
+trust-store problem: Caddy advertised HTTP/3 and the app's cached `Alt-Svc` made every QUIC connection fail the trust
+check (`03-edge-tls.md` §3.1).
 
 ## 9. Risks and open questions
 

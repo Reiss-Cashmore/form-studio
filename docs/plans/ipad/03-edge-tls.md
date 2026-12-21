@@ -64,6 +64,12 @@ after reloading Caddy (Caddy writes `root.crt` only after loading a `tls interna
 (`openssl x509 -in root.crt -outform DER -out /var/lib/form-studio/ca.cer`). The log file directory must exist and be
 writable by `caddy`.
 
+**HTTP/3 at the edge (build 8, 2026-12-21).** Caddy advertised HTTP/3 with an `Alt-Svc` header (max-age 30 days);
+the iPad app cached it, and every QUIC connection then failed the trust check (`-1202`) while Safari passed, so the
+failures were not a trust-store problem. The edge now runs protocols `h1 h2` through a global `servers` block in the
+main `/etc/caddy/Caddyfile` (not the site file); `setup.sh`'s edge step must write it (a queued unit). An app that
+already cached h3 keeps failing until it is reinstalled or the 30-day `Alt-Svc` cache expires.
+
 The exact `sudo` commands `setup.sh` runs for this step:
 
 - `sudo mkdir -p /etc/caddy/Caddyfile.d /var/lib/form-studio /var/log/caddy`
