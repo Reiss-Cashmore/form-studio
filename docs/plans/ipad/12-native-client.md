@@ -119,11 +119,14 @@ Cloud's simulator with no network), or nothing.
 Cloud tests (A6) cover `report`, `geometry` (with a recorded sample) and the harness UI on the simulator; everything
 with "engine", "design", "hand" or "pen" runs only on the owner's iPad.
 
-Build 8 (2026-12-21, iPad Pro 13-inch M4, iPadOS 27.3) measured the renderer rows at 1M/2M/5M synthetic triangles,
-`shader`, `pick`, the four `pen-*` rows, `list-scroll`, `collection-scroll`, `markdown`, `layout` (one observation),
-`keyboard`, `display`, `report`, `geometry`, `dns` and `keychain`; it could not measure the real-view renderer rows,
-`render-web`, `download`, `long-job`, `share`, `pair`, TLS or `background` because the private CA was untrusted
-(`-1202`), no bearer token existed, and the app was never backgrounded — see `RESULTS.md`.
+Build 8 (2026-12-21, iPad Pro 13-inch M4, iPadOS 27.3) ran the complete catalogue in its third run (39 rows: 36
+pass, 2 skipped, 1 fail): the renderer rows at 1M/2M/5M synthetic triangles and the real `bin` view, `shader`,
+`pick`, the four `pen-*` rows, `list-scroll`, `collection-scroll`, `markdown`, `layout` (11 observations), `display`,
+`report`, `geometry`, `dns`, `tls`, `pair`, `keychain`, `studio-decode`, `view-decode`, `download`, `approve-guard`,
+`share` and `post-probe` passed; the earlier `-1202` failures were HTTP/3 advertised by Caddy and cached by the app
+(every QUIC connection failed the trust check while Safari passed), not an untrusted trust store; `long-job` failed
+because the client sent HTTP method `{}GET` (a swapped argument, fixed in build 9), and `background` (app not left
+within 60 s) and `keyboard` (hardware keyboard attached) were skipped — see `RESULTS.md`.
 
 ## 5. The units (what the coordinator dispatches)
 
