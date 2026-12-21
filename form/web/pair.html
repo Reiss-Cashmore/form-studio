@@ -9,19 +9,24 @@
 </head>
 <body class="pairing">
 <main class="pair-card">
-  <div class="mark" aria-hidden="true">FORM</div>
-  <h1>Form Studio</h1>
-  <p class="fine" id="version"></p>
-  <p id="state">Looking for the engine…</p>
-  <form id="manual" hidden>
-    <label for="manual-input">Paste the pairing link</label>
-    <input id="manual-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://formstudio.local:8443/pair#token=…">
-    <div class="btns"><button class="btn primary" type="submit">Pair</button></div>
-  </form>
-  <div class="btns">
-    <a class="btn primary" id="open" href="/" hidden>Open Form Studio</a>
-    <button class="btn quiet" id="forget" hidden>Unpair this device</button>
-  </div>
+  <section class="pair-copy">
+    <div class="mark" aria-hidden="true">FORM</div>
+    <h1>Form Studio</h1>
+    <p class="fine" id="version"></p>
+    <p class="pair-explain">Pair this browser with the engine that runs Form Studio on your network. Open the pairing link the engine printed, or paste it here.</p>
+  </section>
+  <section class="pair-action">
+    <p id="state">Looking for the engine…</p>
+    <form id="manual" hidden>
+      <label for="manual-input">Paste the pairing link</label>
+      <input id="manual-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://formstudio.local:8443/pair#token=…">
+      <div class="btns"><button class="btn primary" type="submit">Pair</button></div>
+    </form>
+    <div class="btns">
+      <a class="btn primary" id="open" href="/" hidden>Open Form Studio</a>
+      <button class="btn quiet" id="forget" hidden>Unpair this device</button>
+    </div>
+  </section>
 </main>
 <script type="module" src="pair.js"></script>
 </body>

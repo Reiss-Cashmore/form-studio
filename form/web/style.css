@@ -350,15 +350,25 @@ body.talk-open .talk { display: flex; }
 }
 
 /* ---- the pairing page (form/web/pair.html) ------------------------------------------------------------------- */
-body.pairing { display: grid; place-items: center; padding: 24px; height: 100dvh; }
-.pair-card { max-width: 460px; width: 100%; border: 1px solid var(--ink); border-radius: 12px; background: var(--card); padding: 28px 28px 22px; }
-.pair-card .mark { font: 700 22px var(--display); letter-spacing: .18em; margin-bottom: 18px; }
+body.pairing { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 24px; min-height: 100dvh; height: auto; overflow: auto; }
+.pair-card { max-width: 920px; width: 100%; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); border: 1px solid var(--ink); border-radius: 12px; background: var(--card); overflow: hidden; }
+.pair-copy { padding: 30px 28px 26px; border-right: 1px solid var(--rule); min-width: 0; }
+.pair-action { padding: 30px 28px 26px; min-width: 0; }
+.pair-card .mark { width: auto; height: auto; border: 0; background: none; color: inherit; padding: 0; font: 700 22px var(--display); letter-spacing: .18em; margin-bottom: 18px; }
 .pair-card h1 { margin: 0; font: 700 26px/1.05 var(--display); }
 .pair-card p { margin: 10px 0 0; line-height: 1.5; }
+.pair-card .pair-explain { color: var(--ink-2); }
 .pair-card p.ok { color: var(--ok); } .pair-card p.bad { color: var(--fail); }
+.pair-action > p:first-child { margin-top: 0; }
 .pair-card form { margin-top: 16px; display: grid; gap: 8px; }
 .pair-card input[type=text] { font-size: 16px; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; }
 .pair-card code { font: 500 12px var(--mono); background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+@media (max-width: 720px) {
+  body.pairing { padding: 16px; }
+  .pair-card { max-width: 460px; grid-template-columns: minmax(0, 1fr); }
+  .pair-copy { padding: 24px 22px 18px; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .pair-action { padding: 18px 22px 22px; }
+}
 
 /* ---- attachments staged for the next message ----------------------------------------------------------------- */
 .staged { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
