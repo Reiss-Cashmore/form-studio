@@ -264,6 +264,8 @@ struct GeometryDecodeExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing, .cloud]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let sampleURL = findRecordedViewSampleURL() else {
             return ExperimentResult(
@@ -325,6 +327,8 @@ struct StudioDecodeExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(
@@ -407,6 +411,8 @@ struct ViewDecodeExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .design]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(
@@ -479,6 +485,8 @@ struct DownloadExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .design]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(
@@ -595,6 +603,8 @@ struct ApproveGuardExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(
@@ -695,6 +705,8 @@ struct BackgroundPollingExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(
@@ -928,6 +940,8 @@ struct LongJobExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .design, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = CFAbsoluteTimeGetCurrent()
         guard let engine else {
             return ExperimentResult(

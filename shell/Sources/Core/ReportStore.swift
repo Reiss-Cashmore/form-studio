@@ -55,6 +55,9 @@ final class ReportStore {
         let destination = try url(forFilename: file)
         let data = try report.jsonData(prettyPrinted: true)
         try data.write(to: destination, options: .atomic)
+        if let probeLogURL = try? url(forFilename: "probe.log") {
+            ProbeLog.shared.write(to: probeLogURL)
+        }
         return destination
     }
 
@@ -112,7 +115,11 @@ final class ReportStore {
 
     @discardableResult
     func finishRun(_ report: Report, filename: String) throws -> URL {
-        let fileURL = try save(report, filename: filename)
+        var updated = report
+        if updated.diagnostics == nil {
+            updated.diagnostics = ProbeLog.shared.diagnosticsSnapshot(tailLines: 200)
+        }
+        let fileURL = try save(updated, filename: filename)
         clearPendingState()
         return fileURL
     }

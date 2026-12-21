@@ -1,4 +1,6 @@
+import CryptoKit
 import Foundation
+import Security
 
 /// Raw HTTP response paired with optional URLSession transaction metrics.
 struct EngineResponse {
@@ -66,6 +68,9 @@ enum FormEngineError: Error, LocalizedError {
 
 private final class MetricsCollector: NSObject, URLSessionTaskDelegate {
     var transactionMetrics: URLSessionTaskTransactionMetrics?
+    private static let anchorCheckLock = NSLock()
+    private static var loggedAnchorAvailability = false
+    private static let caddyRootSubject = "Caddy Local Authority - 2026 ECC Root"
 
     func urlSession(
         _ session: URLSession,
@@ -75,6 +80,123 @@ private final class MetricsCollector: NSObject, URLSessionTaskDelegate {
         transactionMetrics =
             metrics.transactionMetrics.last(where: { $0.resourceFetchType == .networkLoad })
             ?? metrics.transactionMetrics.last
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        defer { completionHandler(.performDefaultHandling, nil) }
+
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = challenge.protectionSpace.serverTrust else {
+            return
+        }
+
+        Self.logAnchorSupportOnce()
+
+        let host = challenge.protectionSpace.host
+        var cfError: CFError?
+        let evaluatedTrusted = SecTrustEvaluateWithError(trust, &cfError)
+        let evalErrorDesc = (cfError as Error?)?.localizedDescription
+
+        let trustResultSummary = Self.describeTrustResult(trust)
+        let policySummary = Self.describePolicies(trust, challengeHost: host)
+        let chainSummaries = Self.describeChain(trust)
+
+        let chainLine = chainSummaries.map { cert in
+            "[\(cert.index)] subj=\"\(cert.subject)\" serial=\(cert.serialHex) sha256=\(cert.sha256Hex.prefix(12))"
+        }.joined(separator: " | ")
+
+        let caddyInChain = chainSummaries.contains { $0.subject.contains(Self.caddyRootSubject) }
+        let summary = "host=\(host) trusted=\(evaluatedTrusted) err=\(evalErrorDesc ?? "none") result=\(trustResultSummary ?? "none") policy=\(policySummary ?? "unknown") caddyInChain=\(caddyInChain) chain=[\(chainLine)]"
+
+        ProbeLog.shared.log("tls", "ServerTrust challenge: \(summary)")
+        ProbeLog.shared.recordTLSChallenge(
+            TLSTrustChallengeRecord(
+                timestamp: Date(),
+                host: host,
+                evaluatedTrusted: evaluatedTrusted,
+                evaluationError: evalErrorDesc,
+                trustResultSummary: trustResultSummary,
+                policySummary: policySummary,
+                chain: chainSummaries
+            ),
+            failureSummary: evaluatedTrusted ? nil : summary
+        )
+    }
+
+    private static func logAnchorSupportOnce() {
+        anchorCheckLock.lock()
+        let shouldLog = !loggedAnchorAvailability
+        loggedAnchorAvailability = true
+        anchorCheckLock.unlock()
+        if shouldLog {
+            ProbeLog.shared.log(
+                "tls",
+                "Anchor check: SecTrustCopyAnchorCertificates is macOS-only (unavailable on iOS 17); evaluating '\(caddyRootSubject)' via SecTrustEvaluateWithError."
+            )
+        }
+    }
+
+    private static func describeTrustResult(_ trust: SecTrust) -> String? {
+        guard let dict = SecTrustCopyResult(trust) as? [String: Any] else {
+            return nil
+        }
+        var parts: [String] = []
+        if let val = dict[kSecTrustResultValue as String] {
+            parts.append("value=\(val)")
+        }
+        if let details = dict[kSecTrustResultDetails as String] as? [[String: Any]], !details.isEmpty {
+            let detailText = details.map { item in
+                item.keys.sorted().compactMap { k in
+                    item[k].map { "\(k)=\($0)" }
+                }.joined(separator: ",")
+            }.joined(separator: ";")
+            parts.append("details=[\(detailText)]")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    private static func describePolicies(_ trust: SecTrust, challengeHost: String) -> String? {
+        var policiesRef: CFArray?
+        let status = SecTrustCopyPolicies(trust, &policiesRef)
+        guard status == errSecSuccess, let policies = policiesRef as? [SecPolicy] else {
+            return nil
+        }
+        let descriptions = policies.compactMap { policy -> String? in
+            guard let props = SecPolicyCopyProperties(policy) as? [String: Any] else {
+                return nil
+            }
+            let name = props[kSecPolicyName as String] as? String ?? "policy"
+            let server = props[kSecPolicyClient as String].map { "client=\($0)" } ?? "server"
+            return "\(name)(\(server), host=\(challengeHost))"
+        }
+        return descriptions.isEmpty ? nil : descriptions.joined(separator: ", ")
+    }
+
+    private static func describeChain(_ trust: SecTrust) -> [TLSCertificateSummary] {
+        guard let certs = SecTrustCopyCertificateChain(trust) as? [SecCertificate] else {
+            return []
+        }
+        return certs.enumerated().map { idx, cert in
+            let subject = (SecCertificateCopySubjectSummary(cert) as String?) ?? "<unknown>"
+            var serialErr: Unmanaged<CFError>?
+            let serialData = SecCertificateCopySerialNumberData(cert, &serialErr) as Data?
+            let serialHex = serialData.map { $0.map { String(format: "%02x", $0) }.joined() } ?? "unknown"
+            let derData = SecCertificateCopyData(cert) as Data
+            let digest = SHA256.hash(data: derData)
+            let sha256Hex = digest.map { String(format: "%02x", $0) }.joined()
+            return TLSCertificateSummary(
+                index: idx,
+                subject: subject,
+                serialHex: serialHex,
+                sha256Hex: sha256Hex,
+                isAnchor: nil
+            )
+        }
     }
 }
 
@@ -139,11 +261,48 @@ final class FormEngine: Engine {
         }
 
         let collector = MetricsCollector()
-        let (data, response) = try await session.data(for: req, delegate: collector)
-        guard let http = response as? HTTPURLResponse else {
-            throw FormEngineError.nonHTTPResponse
+        let safeURL = Self.redactedURLString(url)
+        do {
+            let (data, response) = try await session.data(for: req, delegate: collector)
+            guard let http = response as? HTTPURLResponse else {
+                ProbeLog.shared.log("net", "\(method) \(safeURL) -> non-HTTP response")
+                throw FormEngineError.nonHTTPResponse
+            }
+            let metrics = collector.transactionMetrics
+            let proto = metrics?.networkProtocolName ?? "unknown"
+            let reused = metrics?.isReusedConnection ?? false
+            let remote = metrics?.remoteAddress ?? "unknown"
+            let local = metrics?.localAddress ?? "unknown"
+            let negotiationMs: String
+            if let s = metrics?.secureConnectionStartDate, let e = metrics?.secureConnectionEndDate {
+                negotiationMs = String(format: "%.2f", max(0, e.timeIntervalSince(s) * 1000))
+            } else {
+                negotiationMs = "n/a"
+            }
+            let altSvc = http.value(forHTTPHeaderField: "Alt-Svc")
+            let host = url.host ?? ""
+            ProbeLog.shared.recordNetworkObservation(
+                host: host,
+                protocolName: metrics?.networkProtocolName,
+                remoteAddress: metrics?.remoteAddress,
+                localAddress: metrics?.localAddress,
+                altSvc: altSvc
+            )
+            let altSvcNote = altSvc.map { " alt-svc=\($0)" } ?? ""
+            ProbeLog.shared.log(
+                "net",
+                "\(method) \(safeURL) -> \(http.statusCode) (\(data.count) B) proto=\(proto) reused=\(reused) remote=\(remote) local=\(local) tls_ms=\(negotiationMs)\(altSvcNote)"
+            )
+            return EngineResponse(data: data, response: http, metrics: metrics)
+        } catch {
+            let nsError = error as NSError
+            let userInfoDesc = Self.redactedUserInfoDescription(nsError)
+            ProbeLog.shared.log(
+                "net",
+                "\(method) \(safeURL) FAILED domain=\(nsError.domain) code=\(nsError.code) desc=\(nsError.localizedDescription) userInfo=\(userInfoDesc)"
+            )
+            throw error
         }
-        return EngineResponse(data: data, response: http, metrics: collector.transactionMetrics)
     }
 
     func download(_ path: String) async throws -> EngineDownload {
@@ -213,5 +372,43 @@ final class FormEngine: Engine {
         let cleaned = String(mapped).trimmingCharacters(in: CharacterSet(charactersIn: "-_"))
         let limited = String(cleaned.prefix(40))
         return limited.isEmpty ? "probe" : limited
+    }
+
+    static func redactedURLString(_ url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        if let items = components.queryItems, !items.isEmpty {
+            components.queryItems = items.map { item in
+                if item.name.lowercased() == "token" {
+                    return URLQueryItem(name: item.name, value: "REDACTED")
+                }
+                return item
+            }
+        }
+        components.fragment = nil
+        return components.string ?? url.absoluteString
+    }
+
+    static func redactedUserInfoDescription(_ nsError: NSError) -> String {
+        var parts: [String] = []
+        for key in nsError.userInfo.keys.sorted() {
+            let value = nsError.userInfo[key]
+            if let urlVal = value as? URL {
+                parts.append("\(key)=\(redactedURLString(urlVal))")
+            } else if let strVal = value as? String {
+                let redacted = strVal.replacingOccurrences(
+                    of: "token=[^&\\s]+",
+                    with: "token=REDACTED",
+                    options: .regularExpression
+                )
+                parts.append("\(key)=\(redacted)")
+            } else if let subErr = value as? NSError {
+                parts.append("\(key)={\(subErr.domain):\(subErr.code) \(subErr.localizedDescription)}")
+            } else if let val = value {
+                parts.append("\(key)=\(String(describing: val))")
+            }
+        }
+        return "[\(parts.joined(separator: ", "))]"
     }
 }

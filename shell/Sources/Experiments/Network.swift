@@ -9,7 +9,11 @@ struct DNSExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        var spanNote = "done"
+        defer { span.end(spanNote) }
         guard let engine else {
+            spanNote = "skipped: no engine"
             return ExperimentResult(
                 id: id,
                 question: question,
@@ -61,6 +65,7 @@ struct DNSExperiment: Experiment {
 
         let handNote = "Owner to observe whether the Local Network prompt appeared (needs hand)."
         let notes = outcome.error.map { "\($0) — \(handNote)" } ?? handNote
+        spanNote = "status=\(outcome.succeeded ? "pass" : "fail") endpoint=\(outcome.resolvedEndpoint ?? "none")"
 
         return ExperimentResult(
             id: id,
@@ -215,7 +220,11 @@ struct TLSExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        var spanNote = "done"
+        defer { span.end(spanNote) }
         guard let engine else {
+            spanNote = "skipped: no engine"
             return ExperimentResult(
                 id: id,
                 question: question,
@@ -249,6 +258,7 @@ struct TLSExperiment: Experiment {
             let bodyText = String(data: response.data.prefix(2048), encoding: .utf8) ?? ""
             let samples: [JSONValue] = bodyText.isEmpty ? [] : [.string(bodyText)]
             let ok = (200..<300).contains(statusCode)
+            spanNote = "status=\(ok ? "pass" : "fail") http=\(statusCode)"
 
             return ExperimentResult(
                 id: id,
@@ -269,6 +279,7 @@ struct TLSExperiment: Experiment {
             let untrustedHint = (nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorServerCertificateUntrusted)
                 ? "Untrusted server certificate (-1202): install/trust the private CA on iPadOS."
                 : nsError.localizedDescription
+            spanNote = "fail: \(nsError.domain) \(nsError.code)"
             return ExperimentResult(
                 id: id,
                 question: question,
@@ -308,7 +319,11 @@ struct PairExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        var spanNote = "done"
+        defer { span.end(spanNote) }
         guard let engine else {
+            spanNote = "skipped: no engine"
             return ExperimentResult(
                 id: id,
                 question: question,
@@ -399,6 +414,7 @@ struct PairExperiment: Experiment {
 
             let pairPreview = String(data: pairResponse.data.prefix(512), encoding: .utf8) ?? ""
             let samples: [JSONValue] = pairPreview.isEmpty ? [] : [.string(pairPreview)]
+            spanNote = "status=\(passed ? "pass" : "fail") pair=\(pairStatus) studio=\(cookieStudioStatus)"
 
             return ExperimentResult(
                 id: id,
@@ -510,6 +526,7 @@ struct KeychainExperiment: Experiment {
             }
 
             let passed = addAndReadOK && (persistedFromPreviousLaunch ?? true)
+            spanNote = "status=\(passed ? "pass" : "fail") add_and_read=\(addAndReadOK)"
             let note: String
             if let persistedFromPreviousLaunch {
                 note = persistedFromPreviousLaunch

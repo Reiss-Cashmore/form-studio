@@ -9,12 +9,15 @@ struct PenHoverExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.pen, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await PenCaptureRunner.run(
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await PenCaptureRunner.run(
             id: id,
             question: question,
             modeName: "hover",
             instruction: "Hover Apple Pencil above the canvas for 5 seconds, then touch the canvas with the Pencil."
         )
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 }
 
@@ -24,12 +27,15 @@ struct PenSamplingExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.pen, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await PenCaptureRunner.run(
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await PenCaptureRunner.run(
             id: id,
             question: question,
             modeName: "sampling",
             instruction: "Draw continuously on the canvas with Apple Pencil for 5 seconds."
         )
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 }
 
@@ -39,12 +45,15 @@ struct PenPalmExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.pen, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await PenCaptureRunner.run(
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await PenCaptureRunner.run(
             id: id,
             question: question,
             modeName: "palm",
             instruction: "Rest your palm on the canvas and draw with Apple Pencil for 5 seconds."
         )
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 }
 
@@ -54,12 +63,15 @@ struct PenLatencyExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.pen, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await PenCaptureRunner.run(
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await PenCaptureRunner.run(
             id: id,
             question: question,
             modeName: "latency",
             instruction: "Draw a brisk stroke on the canvas with Apple Pencil for 5 seconds."
         )
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 }
 

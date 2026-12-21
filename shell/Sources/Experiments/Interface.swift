@@ -149,7 +149,10 @@ struct ListScrollExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await runOnMain()
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await runOnMain()
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 
     @MainActor
@@ -287,7 +290,10 @@ struct CollectionScrollExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await runOnMain()
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await runOnMain()
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 
     @MainActor
@@ -566,8 +572,9 @@ struct MarkdownExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
         let start = ProcessInfo.processInfo.systemUptime
-        return await MainActor.run {
+        let result = await MainActor.run {
             let memBefore = currentPhysFootprintBytes()
             let blocks = Self.makeBlocks(count: 1000)
 
@@ -651,6 +658,8 @@ struct MarkdownExperiment: Experiment {
                 notes: "AttributedString(markdown:) + UIHostingController<Text>.sizeThatFits(width: 340)"
             )
         }
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 
     private static func makeBlocks(count: Int) -> [String] {
@@ -674,7 +683,10 @@ struct LayoutExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await runOnMain()
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await runOnMain()
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 
     @MainActor
@@ -852,8 +864,9 @@ struct DisplayExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.nothing]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
         let start = ProcessInfo.processInfo.systemUptime
-        return await MainActor.run {
+        let result = await MainActor.run {
             let elapsedMs = max(0, Int((ProcessInfo.processInfo.systemUptime - start) * 1000))
             guard let scene = activeWindowScene() else {
                 return ExperimentResult(
@@ -880,6 +893,8 @@ struct DisplayExperiment: Experiment {
                 notes: "UIWindowScene.screen.maximumFramesPerSecond; no gesture-performance API exists"
             )
         }
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 }
 
@@ -891,7 +906,10 @@ struct KeyboardExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
-        await runOnMain()
+        let span = ProbeLog.shared.begin(id, "run")
+        let result = await runOnMain()
+        span.end("status=\(result.status.rawValue)")
+        return result
     }
 
     @MainActor
@@ -1110,6 +1128,8 @@ struct ShareExperiment: Experiment {
     let needs: Set<ExperimentNeed> = [.engine, .design, .hand]
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        defer { span.end() }
         let start = ProcessInfo.processInfo.systemUptime
         guard let engine else {
             let elapsedMs = max(0, Int((ProcessInfo.processInfo.systemUptime - start) * 1000))

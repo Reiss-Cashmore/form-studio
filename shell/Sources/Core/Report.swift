@@ -16,6 +16,23 @@ struct ScreenInfo: Codable, Equatable, Sendable {
     }
 }
 
+/// Diagnostic summary attached to a probe report.
+struct ReportDiagnostics: Codable, Equatable, Sendable {
+    let logTail: [String]
+    let lastTLSFailure: String?
+    let protocolsSeen: [String]
+    let addressesSeen: [String]
+    let caddyRootTrusted: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case logTail = "log_tail"
+        case lastTLSFailure = "last_tls_failure"
+        case protocolsSeen = "protocols_seen"
+        case addressesSeen = "addresses_seen"
+        case caddyRootTrusted = "caddy_root_trusted"
+    }
+}
+
 /// Top-level probe report matching docs/plans/ipad/12-native-client.md §2.1.
 struct Report: Codable, Equatable, Identifiable, Sendable {
     let name: String
@@ -25,8 +42,29 @@ struct Report: Codable, Equatable, Identifiable, Sendable {
     let app: String
     let screen: ScreenInfo
     var results: [ExperimentResult]
+    var diagnostics: ReportDiagnostics?
 
     var id: String { name }
+
+    init(
+        name: String,
+        device: String,
+        model: String,
+        os: String,
+        app: String,
+        screen: ScreenInfo,
+        results: [ExperimentResult],
+        diagnostics: ReportDiagnostics? = nil
+    ) {
+        self.name = name
+        self.device = device
+        self.model = model
+        self.os = os
+        self.app = app
+        self.screen = screen
+        self.results = results
+        self.diagnostics = diagnostics
+    }
 
     func jsonData(prettyPrinted: Bool = true) throws -> Data {
         let encoder = JSONEncoder()
