@@ -124,11 +124,7 @@ Pair on the iPad:  https://formstudio.local:8443/pair#token=<token>     (form se
 
 ## 4. Rules that bind
 
-- Rule 6: no *agent* approves a release. **Amended 2026-12-20 (README D11, `12-native-client.md`)**: a paired,
-  authenticated client is the person — the native app's Make mode — so the guard does **not** refuse `approve` paths
-  any more; the route runs with every gate of `Studio.approve` holding, and an unauthenticated asker is 401 like any
-  other route. Unit E2 of `12-native-client.md` §5 makes the code so (until it lands, the code still refuses with
-  403, as built). `form serve-api`'s `/v1` keeps `http_api.FORBIDDEN` untouched.
+- **D11 (approved by the owner 2026-12-20):** a paired, authenticated client on `form serve` may approve a release, with every gate of `Studio.approve` holding (`override_failures` included); unauthenticated requests get 401, while `form serve-api`'s `/v1` keeps its 403 refusal of any `approve` path (AGENTS.md rule 6 is about agents).
 - Rule 7: no route sends anything to a printer or a service; nothing here adds one.
 - Rule 9: downloads stay whole paths under `outputs/` at head; the cookie changes who may fetch them, not what.
 - "Project mutations take `Studio.lock`": unchanged; the handler already goes through `Studio`.

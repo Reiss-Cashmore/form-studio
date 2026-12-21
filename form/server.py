@@ -27,10 +27,12 @@ WEB = Path(__file__).resolve().parent / "web"
 # ---- remote mode (docs/plans/ipad/02-engine-remote.md) ---------------------------------------------------------
 # The engine answers a network behind a TLS edge (or on it) only when `serve()` was started with [server]
 # allow_remote: a bearer token is then required on every /api request, the Host and Origin may name the public
-# address, bodies are capped, and a release is never approved over the network (AGENTS.md rule 6). The desktop app
+# address and bodies are capped. A paired, authenticated client is the person (the native iPad app's Make mode,
+# docs/plans/ipad/12-native-client.md): the approve routes answer it as the desktop app's own screen does, with
+# every gate of Studio.approve holding (warnings acknowledged, failures blocking); an unauthenticated asker is 401
+# like any other route (AGENTS.md rule 6 is about agents, and no tool approves). The desktop app
 # (form/app/main.py) never passes a Remote: its engine is loopback, whatever studio.toml says.
 _LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
-_APPROVE_PATH = re.compile(r"approve", re.I)      # as form/http_api.py FORBIDDEN: no route approves over the network
 _COOKIE = "form_session"
 _STARTED = time.time()
 
@@ -303,9 +305,6 @@ def make_handler(st: Studio, remote: Remote | None = None):
             try:
                 if not self._check_host_origin():
                     return
-                if remote and _APPROVE_PATH.search(urlparse(self.path).path):
-                    return self._refuse(403, "forbidden",
-                                        "A release is approved on this computer's own screen, never over the network.")
                 if not self._authenticate():
                     return
                 fn()
@@ -340,6 +339,21 @@ def make_handler(st: Studio, remote: Remote | None = None):
                 return self._static(path)
             if path == "/api/activity":
                 return self._json({"events": st.activity_since(float(q.get("since") or 0)), "now": time.time()})
+            if path == "/api/probe":                          # probe reports a client posted (form/probe.py)
+                from . import probe
+                try:
+                    return self._json({"reports": probe.list_reports(st.root, str(q.get("name") or "") or None)})
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+            mpr = re.fullmatch(r"/api/probe/([A-Za-z0-9][A-Za-z0-9_-]{0,39})/([A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.json)",
+                               path)
+            if mpr:
+                from . import probe
+                try:
+                    f = probe.read(st.root, mpr.group(1), mpr.group(2))
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+                return self._send(200, f.read_bytes(), "application/json; charset=utf-8")
             md = re.fullmatch(r"/api/drafts/(draft-[0-9a-f]{1,32})", path)
             if md:                                      # the last stage a build made (Studio._draft_sink)
                 d = st.draft(md.group(1))
@@ -937,6 +951,21 @@ def make_handler(st: Studio, remote: Remote | None = None):
         # -- POST ----------------------------------------------------------
         def _post(self):
             path = urlparse(self.path).path
+            mpr = re.fullmatch(r"/api/probe/([A-Za-z0-9][A-Za-z0-9_-]{0,39})", path)   # a client's probe report (form/probe.py)
+            if mpr:
+                from . import probe
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = 0
+                if n > probe.MAX_BYTES:
+                    raise StudioError(f"A probe report is JSON of at most {probe.MAX_BYTES >> 20} MiB.", status=413)
+                raw = self.rfile.read(n) if n > 0 else b""
+                try:
+                    got = probe.save(st.root, mpr.group(1), raw)
+                except probe.ProbeError as e:
+                    raise StudioError(str(e), status=e.status) from None
+                return self._json(got, 201)
             body = self._body()
             if path == "/api/pair":
                 return self._pair()
