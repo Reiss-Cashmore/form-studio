@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 
 
 class KernelFailure(Exception):
@@ -100,11 +101,14 @@ def limit_text(timeout: float, info: dict | None) -> str:
     queued 12 s for a free kernel worker)"."""
     info = info or {}
     base, stretch, queued = info.get("base"), float(info.get("stretch") or 1.0), float(info.get("queued") or 0.0)
+    machine = float(info.get("machine") or 1.0)
     parts = []
     if base is not None and stretch > 1.001:
         parts.append(f"{float(base):.0f} s on a quiet machine, ×{stretch:.2f} for the load")
     elif base is not None and info.get("why"):
         parts.append(str(info["why"]))
+    if machine > 1.001:
+        parts.append(f"×{machine:.1f} for this machine")
     t = f" (limit {timeout:.0f} s" + (": " + "; ".join(parts) if parts else "")
     if queued >= 0.5:
         t += f"; it waited {queued:.0f} s in the queue for a free kernel worker first"
@@ -461,11 +465,7 @@ LOAD_STRETCH = 0.35        # extra share of a timeout per other busy worker: a h
                            # and 268 s with four workers busy (+21% per extra worker); 0.35 leaves a margin over that
 
 
-def scaled_timeout(timeout: float, busy: int, size: int = 4, load: float | None = None) -> float:
-    """A kernel call's timeout under load. busy: workers of this pool running now, this call included. load: the
-    machine's one-minute load average (default: read it), which also counts the other pools (each MCP server runs
-    its own) and other programs. The quiet-machine timeout is stretched by LOAD_STRETCH for every other worker that
-    competes for the cores, up to 3 others."""
+def _load_stretch(busy: int, size: int = 4, load: float | None = None) -> float:
     import os
     others = max(0, int(busy) - 1)
     try:
@@ -474,7 +474,17 @@ def scaled_timeout(timeout: float, busy: int, size: int = 4, load: float | None 
         others = max(others, int(load / per) - 1)
     except (OSError, AttributeError, ValueError):
         pass
-    return float(timeout) * (1.0 + LOAD_STRETCH * min(3, others))
+    return 1.0 + LOAD_STRETCH * min(3, others)
+
+
+def scaled_timeout(timeout: float, busy: int, size: int = 4, load: float | None = None,
+                   root: Path | str | None = None) -> float:
+    """A kernel call's timeout under load and on this machine. busy: workers of this pool running now, this call
+    included. load: the machine's one-minute load average (default: read it), which also counts the other pools (each
+    MCP server runs its own) and other programs. The quiet-machine timeout is scaled by the machine factor and
+    stretched by LOAD_STRETCH for every other worker that competes for the cores, up to 3 others."""
+    from . import speed
+    return float(timeout) * speed.factor(root) * _load_stretch(busy, size, load)
 
 
 class KernelPool:
@@ -490,6 +500,8 @@ class KernelPool:
 
     def __init__(self, size: int | None = None, cfg: dict | None = None):
         self.size = size or default_workers(cfg)
+        data_dir = ((cfg or {}).get("data") or {}).get("dir")
+        self._root = Path(data_dir) if data_dir else None
         self._cv = threading.Condition()
         self._workers: list[Kernel] = []
         self._busy: set[int] = set()
@@ -655,13 +667,17 @@ class KernelPool:
             seen = (sorted(self._busy), dict(self._running)) if os.environ.get("FORM_KERNEL_TRACE") else None
         if seen:
             _trace_pick(op, i, queued, key, *seen)
-        stretch = scaled_timeout(1.0, busy, self.size)
-        if stretch > 1.0:
-            kwargs["_stretch"] = stretch               # feature budgets in the worker stretch the same way
+        from . import speed
+        machine = speed.factor(self._root)
+        stretch = _load_stretch(busy, self.size)
+        feature_stretch = machine * stretch
+        if feature_stretch > 1.0:
+            kwargs["_stretch"] = feature_stretch     # feature budgets in the worker scale by machine and load
         self.last_queued = queued
         try:
             return self._workers[i].call(op, timeout=timeout * stretch, on_progress=on_progress,
-                                         _limit={"base": timeout, "stretch": stretch, "queued": queued, "why": why},
+                                         _limit={"base": timeout, "stretch": stretch, "machine": machine,
+                                                 "queued": queued, "why": why},
                                          _cancel=cancel, **kwargs)
         except KernelFailure as e:
             if e.info.get("kind") in ("timeout", "crash", "cancelled"):

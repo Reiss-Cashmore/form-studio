@@ -26,11 +26,8 @@ Environment=FORM_NO_METRICS=1
 # 8 GB: two kernel workers (the default on four cores), each trimmed to a 1536 MB budget instead of 3072 (form/kernel.py
 # WORKER_MB), which leaves room for the slicer and the agent. FORM_KERNEL_WORKERS=1 if the kernel trace shows swapping.
 Environment=FORM_KERNEL_WORKER_MB=1536
-# A Pi 5 is several times slower single-threaded than the machines the kernel's budgets were tuned on (form/studio.py
-# BUILD_TIMEOUT 180 s, form/featureprog.py FEATURE_BUDGET 90 s, both "on a quiet machine"). Five times those is a
-# starting point until scripts/ci/bench.py has run here; then set them from its numbers.
-Environment=FORM_BUILD_TIMEOUT=900
-Environment=FORM_FEATURE_BUDGET=450
+# Kernel budgets scale by the measured machine factor in <data>/machine.json (form/speed.py), so no fixed
+# FORM_BUILD_TIMEOUT or FORM_FEATURE_BUDGET override is needed here.
 # One line per kernel call with its memory (form/worker.py): how to see what is slow.
 Environment=FORM_KERNEL_TRACE=@HOME@/form-kernel.log
 ExecStart=@SRC@/.venv/bin/python -m form serve

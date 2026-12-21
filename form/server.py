@@ -1637,7 +1637,15 @@ def serve(cfg=None):
         raise SystemExit(f"No free port between {cfg['server']['port']} and {port + 9}.")
     httpd.daemon_threads = True
     # warm the kernel only once this process owns a port; an early "already running" exit must not leave it mid-call
-    threading.Thread(target=lambda: _quiet(st.kernel_id), daemon=True).start()
+    def _warm():
+        _quiet(st.kernel_id)
+        from . import speed
+        _quiet(lambda: speed.measure(st))
+        line = speed.start_line(st.root)
+        if line:
+            print(f"Kernel ready: {line}", flush=True)
+
+    threading.Thread(target=_warm, daemon=True).start()
     from . import backup
     backup.start_scheduler(st)                         # [backup] enabled: on its schedule while this runs
     from . import shown_version

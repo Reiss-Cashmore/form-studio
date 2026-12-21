@@ -128,6 +128,7 @@ DEFAULTS = {
     # releases on main; channel stays "stable" for older files and readers (an old "preview" or "dev" reads as stable).
     "updates": {"check": True, "channel": "stable", "live": True},
     "network": {"proxy": "", "no_proxy": "", "ca_file": ""},
+    "kernel": {"workers": "auto"},
     # Usage statistics (form/telemetry.py, docs/PRIVACY.md): off until you say yes. share: send a daily summary of the
     # local timings and failures (never geometry, text, paths or names). asked: the version that asked, so the card shows
     # once. endpoint: the statistics service; the placeholder means nothing is sent. tuning: use the signed community

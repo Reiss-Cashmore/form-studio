@@ -60,7 +60,35 @@ answers here too), the protocol (h2/h3), the LAN throughput, the four renderers'
 the list and Markdown numbers, the background polling duration. The renderer (D12) and the pen design (D10) are
 decided from these lines. All missing until then.
 
+## E · Kernel performance on the Pi (measured 2026-12-21)
+
+Machine: Raspberry Pi 5 Model B Rev 1.0, 4 cores, 7.9 GB RAM, 476.9 GB NVMe (`nvme0n1`), kernel `6.18.65+rpt-rpi-2712`,
+`2.40 GHz` (`throttled=0x0`), quiet Pi (nothing else running during the two runs; load average 1.26 before Run 1, 2.52
+immediately after Run 1, 2.27 immediately after Run 2).
+
+Command (from the worktree, using the serving venv and scratch data):
+
+```sh
+FORM_DATA=$PWD/.dev-FORM FORM_CONFIG=$PWD/packaging/pi/studio.toml.example \
+FORM_NO_TELEMETRY=1 FORM_NO_TUNING=1 FORM_NO_METRICS=1 \
+/home/pi/form-studio/.venv/bin/python scripts/ci/bench.py run --out $PWD/.dev-FORM/bench.json --skip-app
+```
+
+(Run 2 added `FAST_ANYTHING_DISABLE=1` and `--out $PWD/.dev-FORM/bench-noports.json`.) Both runs completed all 21
+recipes with `state: "done"` (`new_designs = "model"` by default in `studio.toml.example`, so `slice_s` is omitted;
+coupon/bin/vase slice times are in F above).
+
+| Run | `pipeline_s` | `geometry_s` | `checks_s` | `slice_s` | Evidence |
+|---|---|---|---|---|---|
+| Pi 5, 9/9 native ports (`.dev-FORM/bench.json`) | 412.383 s | 63.084 s | 229.294 s | — | measured (`bench.py run --skip-app`, quiet Pi, `throttled=0x0`) |
+| Pi 5, `FAST_ANYTHING_DISABLE=1` (`.dev-FORM/bench-noports.json`) | 457.596 s | 63.114 s | 273.748 s | — | measured (`bench.py run --skip-app`, quiet Pi, `throttled=0x0`) |
+| CI runner reference (`bench/history.json`) | missing | missing | missing | missing | not in repository (`origin/ci-assets` holds only `README.md`, `compat`, `status`; sandbox has no network) |
+
+Native ports saved 45.213 s total (9.9 % of `pipeline_s`), almost all in `checks_s` (−44.454 s, −16.2 %; e.g. `hinged_box`
+`checks_s` 33.519 s → 7.950 s), while `geometry_s` is unchanged (63.084 s vs 63.114 s). `form/speed.py` uses
+`REFERENCE = {"coupon": 0.05}` as an estimated fast-desktop/CI baseline against the Pi 5's `coupon` `geometry_s` of
+0.205 s (a model until a CI or owner `bench.json` is recorded).
+
 ## Later modules
 
-Not started. E's bench (`bench.json`), the machine factor, the iPad checklist for the web client: all missing; the
-coupon's slice time is measured in F above.
+Not started. The iPad checklist for the web client: missing; the coupon's slice time is measured in F above.

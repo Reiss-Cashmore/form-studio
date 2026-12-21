@@ -21,6 +21,7 @@ from . import __version__, checks as checks_mod, config_edit, fit as fit_mod, sl
 from . import cad_bridges
 from . import use as use_mod
 from .recipes import RecipeBook, RecipeError, SCAD_PREFIX, SOURCE_PREFIX, is_source, source_path, store_source
+from . import speed
 from .worker import KernelFailure, KernelPool
 from . import fsutil
 from . import taskstore
@@ -1633,7 +1634,7 @@ class Studio:
             n = len(getattr(self.recipes[rid], "features", None) or []) if rid else 0
         except Exception:
             n = 0
-        return DEADLINE_PRIOR_S + DEADLINE_PER_FEATURE * n
+        return DEADLINE_PRIOR_S + speed.scale(DEADLINE_PER_FEATURE * n, self.root)
 
     def size_of(self, p: dict | None) -> dict:
         """The size of a design as the kernel last measured it: {"solids", "faces", "triangles"} from the newest
@@ -1699,7 +1700,7 @@ class Studio:
                 from . import metrics
                 e = metrics.estimate(self.root, op, size, self.design_kind(p, size))
                 t = max(t, SIZE_FACTOR * e["seconds"] + DEADLINE_PAD)
-        return float(min(DEADLINE_MAX, max(DEADLINE_MIN, t)))
+        return float(min(speed.scale(DEADLINE_MAX, self.root), max(DEADLINE_MIN, t)))
 
     def floor_for(self, base: float, p: dict | None, rid: str | None = None) -> float:
         """A pipeline step's floor for this design: `base` for one part, one more `base` for each FLOOR_SOLIDS solids
@@ -1710,7 +1711,7 @@ class Studio:
         faces = float(size.get("faces") or 0)
         factor = min(FLOOR_MAX_FACTOR, 1.0 + max(0.0, solids - 1) / FLOOR_SOLIDS + faces / FLOOR_FACES)
         build = 2.0 * self.predicted_build_s(p, rid) + DEADLINE_PAD if p is not None else 0.0
-        return float(min(DEADLINE_MAX, max(base * factor, build)))
+        return float(min(speed.scale(DEADLINE_MAX, self.root), max(base * factor, build)))
 
     def limit_why(self, op: str, p: dict | None) -> str:
         """In words, what a deadline was sized from (for a timeout message)."""
@@ -1726,9 +1727,10 @@ class Studio:
         """The time limit of a build that makes or changes a revision: BUILD_TIMEOUT for a design never built, else
         the deadline its own measured build cost gives (3 x the longest recent build + DEADLINE_PAD), whichever is
         longer. A design that takes 213 s to build is never given 180 s."""
+        base = speed.scale(BUILD_TIMEOUT, self.root)
         if p is None:
-            return BUILD_TIMEOUT
-        return max(BUILD_TIMEOUT, self.deadline("summary", p, rid))
+            return base
+        return max(base, self.deadline("summary", p, rid))
 
     def _note_cost(self, p, rid, out) -> None:
         """Keep what a build cost, for deadline(): the longest seen per source and per design. A build with features
@@ -1827,7 +1829,7 @@ class Studio:
         if e is None:
             return
         pred = float(e["seconds"])
-        if pred <= limit or (e.get("source") != "learned" and pred <= DEADLINE_MAX):
+        if pred <= limit or (e.get("source") != "learned" and pred <= speed.scale(DEADLINE_MAX, self.root)):
             return
         size = self.size_of(p)
         from .progress import _say
