@@ -106,6 +106,20 @@ works as a fallback.
   inside Caddy (`roll_size 20MiB`, `roll_keep 3`). Do not install a `logrotate` config for that file; two rotators
   would fight.
 
+### Deploy, status, and rollback
+
+Run from the serving checkout (`~/form-studio`), clean and on `pi-shell-spike` for deploys:
+
+```sh
+packaging/pi/deploy.sh deploy origin/pi-shell-spike   # fetch, ff-merge (or detach on a tag), restart, smoke /healthz (30 s)
+packaging/pi/deploy.sh --status                      # deployed sha, unit state, /healthz, version (--json for JSON)
+packaging/pi/deploy.sh --rollback <ref>              # refused (exit 2) if crossing data migrations, unless --force
+```
+
+`deploy` compares `requirements.lock` and `.fast/ports` against `.venv` and `.fast/lib` and notes when `setup.sh`
+must run before restarting. On smoke failure it prints the last 40 journal lines with any token redacted and never
+prints the bearer token or pairing link.
+
 ## 4. Measure
 
 The one number that shapes everything else:
