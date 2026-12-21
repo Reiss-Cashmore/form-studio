@@ -18,7 +18,7 @@ What was checked when this was written (December 2026) and what is an estimate:
 | `lib3mf` has no aarch64 wheel (build123d's 3MF writer) | verified; build it from source, or no 3MF |
 | Debian trixie's `prusa-slicer` is 2.9.2 for arm64 and ships `/usr/share/PrusaSlicer/profiles`, which `shipped_dirs()` finds from `/usr/bin/prusa-slicer` | verified (Debian file list, `form/adapters/common.py`) |
 | A Pi 5 is several times slower single-threaded than the machines the kernel budgets were tuned on | estimate: `scripts/ci/bench.py` on the Pi is the measurement |
-| PrusaSlicer's CLI slices without a display | unverified: try it; fall back to the Xvfb wrapper |
+| PrusaSlicer's CLI slices on this Pi without a display | **measured (2026-12-21, Pi 5 arm64)**: PrusaSlicer 2.9.2+dfsg-1 at `/usr/bin/prusa-slicer`, no `DISPLAY` and no Xvfb wrapper needed (`~/.local/bin/prusa-slicer-cli` unused); slice step wall times: coupon `form run coupon` **0.734 s** (50 layers), 2×2 gridfinity bin `form run --force bin` **6.166 s** (230 layers), vase `form run --force vase` **3.235 s** (750 layers). The slice record names `slicer_name: PrusaSlicer`, `slicer_version: 2.9.2`, `evidence: simulated`; **a slice is a simulation by the slicer, not a print** |
 
 ## The Pi
 

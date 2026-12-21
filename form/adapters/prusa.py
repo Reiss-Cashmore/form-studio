@@ -33,6 +33,7 @@ Settings, all optional, in studio.toml (table [slicer.prusa], [slicer.superslice
 from __future__ import annotations
 
 import hashlib
+import platform as _platform
 import re
 import shutil
 import subprocess
@@ -205,6 +206,12 @@ class Bundle:
 
 
 # ---- adapter ---------------------------------------------------------------
+def machine_arch() -> str:
+    """The machine's architecture, with aarch64 named arm64 as Debian and Form Studio do."""
+    m = _platform.machine()
+    return "arm64" if m.lower() in ("arm64", "aarch64") else m
+
+
 class Adapter:
     def __init__(self, v: Variant):
         self.v = v
@@ -362,6 +369,7 @@ class Adapter:
             pass
         info.update({
             "seconds": round(time.time() - t0, 2), "slicer_version": self.sliced_version(resolved["app"], gcode),
+            "slicer_arch": machine_arch(),
             "gcode": gcode.name, "threemf": None, "project_3mf": project,
             "gcode_sha256": hashlib.sha256(gcode.read_bytes()).hexdigest(),
             "presets": {k: {"name": p["name"], "sha": p["sha"]} for k, p in resolved["presets"].items()},
