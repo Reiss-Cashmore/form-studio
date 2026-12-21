@@ -54,8 +54,8 @@ not checked, with a note.
 
 | # | Check | Pass when |
 |---|---|---|
-| 1 | `http://formstudio.local/ca.cer` downloads; the profile installs; full trust is on | Safari shows no "Not Secure" on `https://formstudio.local:8443/` |
-| 2 | Open the pairing link | the fragment disappears from the address bar; "Paired with formstudio.local · Form Studio <version>" |
+| 1 | `http://formstudio.local/ca.cer` downloads; the profile installs; full trust is on | Safari shows no "Not Secure" on `https://formstudio.local:8443/` (site file proved by `tests/test_packaging_pi.py`) |
+| 2 | Open the pairing link | the fragment disappears from the address bar; "Paired with formstudio.local · Form Studio <version>" (cookie attributes proved by `tests/test_security_headers.py`) |
 | 3 | "Open Form Studio" | the studio loads: the project list or the last project (`form.project` in `localStorage`) |
 | 4 | Add to Home Screen; open from the icon | standalone (no Safari chrome); safe areas respected in portrait and landscape |
 | 5 | Viewer: one finger orbits, two fingers pinch and pan; tap a feature | selection shows; no accidental page scroll or zoom |
@@ -66,7 +66,7 @@ not checked, with a note.
 | 10 | Outputs sheet: tap a STEP | Safari downloads it to Files; the file opens in another app from there |
 | 11 | Checks panel | `done`/`open` match `GET /api/projects/<id>` verbatim (compare on the laptop over the tunnel) |
 | 12 | Airplane mode, open the app | the shell opens with "the engine on formstudio.local is not answering" |
-| 13 | Unpair, then reload | the pairing screen; `/api/*` is 401 on the laptop with the old cookie |
+| 13 | Unpair, then reload | the pairing screen; `/api/*` is 401 on the laptop with the old cookie (proved by `tests/test_security_headers.py`) |
 | 14 | Rotate the token on the Pi (`rm ~/FORM/http_api_token`, restart) | the iPad routes to pairing; the new link pairs it |
 | 15 | Deploy a new revision (`deploy.sh`), reopen the app | the new version on the pairing/inspector; a reload is offered once |
 | 16 | (module L, the app) TestFlight build installed; the native app launched | the settings sheet on first launch; pairing from a pasted link; the Local Network prompt appears once with the explanation |
@@ -74,7 +74,7 @@ not checked, with a note.
 | 18 | (module L, the app) Airplane mode, launch the app | "engine not answering", no crash |
 | 19 | (module L) The probe build from TestFlight; "Run all" | one report under `<data>/probes/` on the Pi; every experiment of `12-native-client.md` §4 has a status; a missing number is written as missing |
 | 20 | (module L) The pen experiments (`pen-hover`, `pen-sampling`, `pen-palm`, `pen-latency`) | the numbers are in the report with the iPadOS version and the pencil model |
-| 21 | (module L) `approve-guard` | 404 from the route on an unknown design; 401 without credentials; nothing approved |
+| 21 | (module L) `approve-guard` | 404 from the route on an unknown design; 401 without credentials; nothing approved (401 proved by `tests/test_security_headers.py`) |
 
 ## 4. Done, per module
 

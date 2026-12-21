@@ -95,10 +95,12 @@ limit trusts Caddy to set the header: never expose the engine's port directly wh
 ## 8. Tests
 
 Module B's table covers auth, Host/Origin, body cap and rate limit. Add here: `tests/test_security_headers.py`
-— `/` carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`; `/api/*` carries
-`Cache-Control: no-store` (design data must not land in a browser cache or a service worker); the cookie attributes
-on `/api/pair`. And a test that the unit file (`packaging/pi/form-studio.service`) names the three privacy switches
-(`tests/test_packaging_pi.py`): the policy is checked where it is written, not only where it is read.
+— `/` carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (proved by
+`tests/test_security_headers.py`); `/api/*` carries `Cache-Control: no-store` (proved by
+`tests/test_security_headers.py`; design data must not land in a browser cache or a service worker); the cookie
+attributes on `/api/pair` (proved by `tests/test_security_headers.py`). And a test that the unit file
+(`packaging/pi/form-studio.service`) names the three privacy switches (proved by `tests/test_packaging_pi.py`): the
+policy is checked where it is written, not only where it is read.
 
 ## 9. Risks and open questions
 
