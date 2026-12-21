@@ -80,82 +80,96 @@ struct DNSExperiment: Experiment {
         let samples: [JSONValue]
     }
 
+    private final class ResolutionState: @unchecked Sendable {
+        private let connection: NWConnection
+        private let continuation: CheckedContinuation<ResolutionOutcome, Never>
+        private var finished = false
+        private var lastWaitingError: String?
+        private var samples: [JSONValue] = []
+
+        init(connection: NWConnection, continuation: CheckedContinuation<ResolutionOutcome, Never>) {
+            self.connection = connection
+            self.continuation = continuation
+        }
+
+        func recordWaiting(_ message: String) {
+            lastWaitingError = message
+            samples.append(.string("waiting: \(message)"))
+        }
+
+        func finishSuccess(endpoint: String?, interfaces: [String]) {
+            if let endpoint {
+                samples.append(.string("ready: \(endpoint)"))
+            }
+            finish(ResolutionOutcome(
+                succeeded: true,
+                resolvedEndpoint: endpoint,
+                interfaces: interfaces,
+                error: nil,
+                samples: samples
+            ))
+        }
+
+        func finishTimeout(seconds: TimeInterval) {
+            let message = lastWaitingError ?? "Timed out after \(Int(seconds))s"
+            samples.append(.string("timeout: \(message)"))
+            finish(ResolutionOutcome(
+                succeeded: false,
+                resolvedEndpoint: nil,
+                interfaces: [],
+                error: message,
+                samples: samples
+            ))
+        }
+
+        func finishFailure(_ error: String?, prefix: String? = nil) {
+            let message = error ?? lastWaitingError ?? "Connection cancelled"
+            if let prefix {
+                samples.append(.string("\(prefix): \(message)"))
+            }
+            finish(ResolutionOutcome(
+                succeeded: false,
+                resolvedEndpoint: nil,
+                interfaces: [],
+                error: message,
+                samples: samples
+            ))
+        }
+
+        private func finish(_ outcome: ResolutionOutcome) {
+            guard !finished else { return }
+            finished = true
+            connection.cancel()
+            continuation.resume(returning: outcome)
+        }
+    }
+
     private func resolve(host: String, port: NWEndpoint.Port, timeoutSeconds: TimeInterval) async -> ResolutionOutcome {
         await withCheckedContinuation { continuation in
             let queue = DispatchQueue(label: "com.neurio.formstudio.probe.dns")
             let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tcp)
-            var finished = false
-            var lastWaitingError: String?
-            var samples: [JSONValue] = []
-
-            let finish: (ResolutionOutcome) -> Void = { outcome in
-                guard !finished else { return }
-                finished = true
-                connection.cancel()
-                continuation.resume(returning: outcome)
-            }
+            let state = ResolutionState(connection: connection, continuation: continuation)
 
             let timeoutWork = DispatchWorkItem {
-                let message = lastWaitingError ?? "Timed out after \(Int(timeoutSeconds))s"
-                samples.append(.string("timeout: \(message)"))
-                finish(
-                    ResolutionOutcome(
-                        succeeded: false,
-                        resolvedEndpoint: nil,
-                        interfaces: [],
-                        error: message,
-                        samples: samples
-                    )
-                )
+                state.finishTimeout(seconds: timeoutSeconds)
             }
 
-            connection.stateUpdateHandler = { state in
-                switch state {
+            connection.stateUpdateHandler = { connState in
+                switch connState {
                 case .ready:
                     timeoutWork.cancel()
                     let path = connection.currentPath
                     let endpointString = path?.remoteEndpoint.map { Self.describeEndpoint($0) }
                     let interfaces = (path?.availableInterfaces ?? []).map { Self.describeInterface($0.type) }
-                    if let endpointString {
-                        samples.append(.string("ready: \(endpointString)"))
-                    }
-                    finish(
-                        ResolutionOutcome(
-                            succeeded: true,
-                            resolvedEndpoint: endpointString,
-                            interfaces: interfaces,
-                            error: nil,
-                            samples: samples
-                        )
-                    )
+                    state.finishSuccess(endpoint: endpointString, interfaces: interfaces)
                 case .waiting(let error):
-                    let message = error.localizedDescription
-                    lastWaitingError = message
-                    samples.append(.string("waiting: \(message)"))
+                    state.recordWaiting(error.localizedDescription)
                 case .failed(let error):
                     timeoutWork.cancel()
-                    let message = error.localizedDescription
-                    samples.append(.string("failed: \(message)"))
-                    finish(
-                        ResolutionOutcome(
-                            succeeded: false,
-                            resolvedEndpoint: nil,
-                            interfaces: [],
-                            error: message,
-                            samples: samples
-                        )
-                    )
+                    state.finishFailure(error.localizedDescription, prefix: "failed")
                 case .cancelled:
                     timeoutWork.cancel()
-                    finish(
-                        ResolutionOutcome(
-                            succeeded: false,
-                            resolvedEndpoint: nil,
-                            interfaces: [],
-                            error: lastWaitingError ?? "Connection cancelled",
-                            samples: samples
-                        )
-                    )
+                    state.finishFailure(nil)
                 default:
                     break
                 }

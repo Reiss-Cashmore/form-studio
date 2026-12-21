@@ -261,7 +261,7 @@ private final class RealityKitOrbitCoordinator: NSObject {
     private var firstUpdateTimestamp: CFTimeInterval?
     private var updateCount = 0
     private var displayLinkCount = 0
-    private var updateSubscription: AnyCancellable?
+    private var updateSubscription: Cancellable?
     private var displayLink: CADisplayLink?
     private var continuation: CheckedContinuation<RealityKitMeasurement, Never>?
     private var durationSeconds: TimeInterval = 5.0

@@ -285,16 +285,35 @@ private struct SceneKitMeasurement {
     let orbitDurationSeconds: Double
 }
 
+private final class LockedSceneKitCounters: @unchecked Sendable {
+    private let lock = NSLock()
+    private var firstRenderTimestamp: CFTimeInterval?
+    private var renderCount = 0
+
+    func recordRender(at now: CFTimeInterval) {
+        lock.lock()
+        if firstRenderTimestamp == nil {
+            firstRenderTimestamp = now
+        }
+        renderCount += 1
+        lock.unlock()
+    }
+
+    func snapshot() -> (firstRender: CFTimeInterval?, renderCount: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (firstRenderTimestamp, renderCount)
+    }
+}
+
 @MainActor
-private final class SceneKitOrbitCoordinator: NSObject, SCNSceneRendererDelegate, @unchecked Sendable {
+private final class SceneKitOrbitCoordinator: NSObject, SCNSceneRendererDelegate {
     private let cameraNode: SCNNode
     private let center: SCNVector3
     private let orbitDistance: Float
 
-    private let lock = NSLock()
+    private let counters = LockedSceneKitCounters()
     private var startTimestamp: CFTimeInterval = 0
-    private var firstRenderTimestamp: CFTimeInterval?
-    private var renderCount = 0
     private var displayLinkCount = 0
     private var displayLink: CADisplayLink?
     private var continuation: CheckedContinuation<SceneKitMeasurement, Never>?
@@ -312,22 +331,17 @@ private final class SceneKitOrbitCoordinator: NSObject, SCNSceneRendererDelegate
             self.continuation = continuation
             let link = CADisplayLink(target: self, selector: #selector(handleDisplayLink(_:)))
             self.displayLink = link
-            let now = CACurrentMediaTime()
-            lock.lock()
-            self.startTimestamp = now
-            lock.unlock()
+            self.startTimestamp = CACurrentMediaTime()
             link.add(to: .main, forMode: .common)
         }
     }
 
     @objc private func handleDisplayLink(_ link: CADisplayLink) {
-        lock.lock()
         if startTimestamp == 0 {
             startTimestamp = link.timestamp
         }
         let elapsed = link.timestamp - startTimestamp
         displayLinkCount += 1
-        lock.unlock()
 
         let angle = Float(elapsed * 1.2)
         let x = center.x + cos(angle) * orbitDistance
@@ -345,12 +359,9 @@ private final class SceneKitOrbitCoordinator: NSObject, SCNSceneRendererDelegate
         displayLink?.invalidate()
         displayLink = nil
 
-        lock.lock()
-        let firstRender = firstRenderTimestamp
+        let (firstRender, renders) = counters.snapshot()
         let start = startTimestamp
-        let renders = renderCount
         let ticks = displayLinkCount
-        lock.unlock()
 
         let firstMs = firstRender.map { max(0.0, ($0 - start) * 1000.0) }
         let safeElapsed = max(0.001, elapsed)
@@ -372,12 +383,6 @@ private final class SceneKitOrbitCoordinator: NSObject, SCNSceneRendererDelegate
         didRenderScene scene: SCNScene,
         atTime time: TimeInterval
     ) {
-        let now = CACurrentMediaTime()
-        lock.lock()
-        if firstRenderTimestamp == nil {
-            firstRenderTimestamp = now
-        }
-        renderCount += 1
-        lock.unlock()
+        counters.recordRender(at: CACurrentMediaTime())
     }
 }

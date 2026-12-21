@@ -331,8 +331,29 @@ private struct MetalMeasurement {
     let orbitDurationSeconds: Double
 }
 
+private final class LockedMetalGPUCounters: @unchecked Sendable {
+    private let lock = NSLock()
+    private var firstGpuTimestamp: CFTimeInterval?
+    private var gpuCompletedCount = 0
+
+    func recordCompletion(at now: CFTimeInterval) {
+        lock.lock()
+        if firstGpuTimestamp == nil {
+            firstGpuTimestamp = now
+        }
+        gpuCompletedCount += 1
+        lock.unlock()
+    }
+
+    func snapshot() -> (firstGpu: CFTimeInterval?, gpuCount: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (firstGpuTimestamp, gpuCompletedCount)
+    }
+}
+
 @MainActor
-private final class MetalOrbitCoordinator: NSObject, MTKViewDelegate, @unchecked Sendable {
+private final class MetalOrbitCoordinator: NSObject, MTKViewDelegate {
     private let commandQueue: MTLCommandQueue
     private let pipelineState: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
@@ -342,12 +363,10 @@ private final class MetalOrbitCoordinator: NSObject, MTKViewDelegate, @unchecked
     private let center: SIMD3<Float>
     private let orbitDistance: Float
 
-    private let lock = NSLock()
+    private let gpuCounters = LockedMetalGPUCounters()
     private var startTimestamp: CFTimeInterval = 0
     private var firstDrawTimestamp: CFTimeInterval?
-    private var firstGpuTimestamp: CFTimeInterval?
     private var drawCount = 0
-    private var gpuCompletedCount = 0
     private var durationSeconds: TimeInterval = 5.0
     private var continuation: CheckedContinuation<MetalMeasurement, Never>?
     private var timeoutTask: Task<Void, Never>?
@@ -434,15 +453,9 @@ private final class MetalOrbitCoordinator: NSObject, MTKViewDelegate, @unchecked
         encoder.endEncoding()
 
         commandBuffer.present(drawable)
-        commandBuffer.addCompletedHandler { [weak self] _ in
-            guard let self else { return }
-            let completedNow = CACurrentMediaTime()
-            self.lock.lock()
-            if self.firstGpuTimestamp == nil {
-                self.firstGpuTimestamp = completedNow
-            }
-            self.gpuCompletedCount += 1
-            self.lock.unlock()
+        let counters = gpuCounters
+        commandBuffer.addCompletedHandler { _ in
+            counters.recordCompletion(at: CACurrentMediaTime())
         }
         commandBuffer.commit()
 
@@ -456,10 +469,7 @@ private final class MetalOrbitCoordinator: NSObject, MTKViewDelegate, @unchecked
         timeoutTask?.cancel()
         timeoutTask = nil
 
-        lock.lock()
-        let firstGpu = firstGpuTimestamp
-        let gpuCount = gpuCompletedCount
-        lock.unlock()
+        let (firstGpu, gpuCount) = gpuCounters.snapshot()
 
         let firstDrawMs = firstDrawTimestamp.map { max(0.0, ($0 - startTimestamp) * 1000.0) }
         let firstGpuMs = firstGpu.map { max(0.0, ($0 - startTimestamp) * 1000.0) }
