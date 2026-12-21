@@ -3,13 +3,13 @@
 > **Superseded as the client on 2026-12-20** by `12-native-client.md` (README D1, D9): the iPad app is native, not
 > a shell around the web page. What this document keeps is the record of the route — the spike (§0, done), the Xcode
 > Cloud facts (§3.4), the rented-Mac session (§3.7), the 90-day treadmill (§3.5) — which the native client builds on
-> unchanged. K2 is not built.
+> unchanged. The WKWebView shell's features are not built; the native client is module L (`12-native-client.md`).
 
-Optional, after the web client works — **except its pipeline, which is proved first** (§0). Delivers: a thin
-SwiftUI app on the iPad that holds `form/web` and adds the native things a web page cannot do well (Files picker,
-Share sheet, Keychain, no browser chrome), built in Apple's cloud and installed through TestFlight. The rented Mac is
-for the one-time setup only. Depends on B, C (or Tailscale), D. Unblocks nothing: the web client is the product; the
-shell is a convenience around it.
+Superseded as the client by module L (`12-native-client.md`, D1); this document records the WKWebView spike and the
+Xcode Cloud route it proved (§0). It was to deliver a thin SwiftUI app on the iPad that holds `form/web` and adds the
+native things a web page cannot do well (Files picker, Share sheet, Keychain, no browser chrome), built in Apple's
+cloud and installed through TestFlight. The rented Mac was for the one-time setup only. Depends on none; its pipeline
+is what the native client builds on.
 
 ## 0. Prove it first: the spike (K1)
 
@@ -19,11 +19,11 @@ else, with the smallest app that proves it. **What exists now** (in the reposito
 
 | File | What |
 |---|---|
-| `shell/project.yml` | the XcodeGen spec: target `FormShell` (iOS 17, iPhone and iPad), automatic signing, an `Info.plist` generated with the usage strings, `ITSAppUsesNonExemptEncryption: false`, `CFBundleShortVersionString`/`CFBundleVersion` from `Versions.xcconfig`; the shared scheme `FormShell` (Release for archive); `Resources/` (the app icon, flattened from `form/app/assets/icon.png`: App Store Connect refuses an icon with an alpha channel) |
-| `shell/Sources/FormShellApp.swift`, `ServerSettings.swift`, `WebView.swift`, `ContentView.swift` | the app: a window with a `WKWebView` on the engine's page and one "Server" sheet to name the engine; links to other hosts open in Safari; a failed load shows "… is not answering" in plain words. The iOS-only lines sit behind `#if os(iOS)`, so the whole of it type-checks on a Mac with only the command-line tools (it did: `swiftc -typecheck -warnings-as-errors` against the macOS SDK, Swift 6.3.3) |
+| `shell/project.yml` | the XcodeGen spec (current spec: targets `FormShell`, `FormShellTests`, `FormShellUITests`, iOS 17.0, automatic signing): an `Info.plist` generated with the usage strings, `ITSAppUsesNonExemptEncryption: false`, `CFBundleShortVersionString`/`CFBundleVersion` from `Versions.xcconfig`; the shared scheme `FormShell` (Release for archive); `Resources/` (the app icon, flattened from `form/app/assets/icon.png`: App Store Connect refuses an icon with an alpha channel) |
+| `shell/Sources/FormShellApp.swift`, `ServerSettings.swift`, `App/ContentView.swift`, `Core/*` | the app: the K1 window with a `WKWebView` on the engine's page and one "Server" sheet to name the engine was replaced by the probe scaffold (module L); links to other hosts open in Safari; a failed load shows "… is not answering" in plain words. The iOS-only lines sat behind `#if os(iOS)`, so the whole of it type-checked on a Mac with only the command-line tools (it did: `swiftc -typecheck -warnings-as-errors` against the macOS SDK, Swift 6.3.3) |
 | `shell/Resources/Assets.xcassets/` | `AppIcon.appiconset`, one 1024 px opaque PNG |
 | `shell/ci_scripts/ci_post_clone.sh` | what Xcode Cloud runs after cloning (**beside the project**: Xcode Cloud only looks for a `ci_scripts` directory next to the project or workspace, and runs it with that directory as the working directory): installs XcodeGen (Homebrew, or the release's artifact bundle run in place, never copied without its setting presets), writes `Versions.xcconfig` (version from `form/__init__.py`, build number from the commit count), runs `xcodegen generate`. Ran here exactly as Xcode Cloud will (`CI_PRIMARY_REPOSITORY_PATH` set): the project lints clean, carries the presets, archives in Release |
-| `tests/test_shell_project.py` | the spec names what exists; the plist keys; no `http://` in the app and no ATS exception; generated files untracked; the cloud script executable (git mode 100755) and `sh -n` clean; **the owner's two values filled in** — the one test that fails on purpose until they are |
+| `tests/test_shell_project.py` | the spec names what exists; the plist keys; no `http://` in the app and no ATS exception; generated files untracked; the cloud script executable (git mode 100755) and `sh -n` clean; the test targets and the smoke file exist; the owner's two values are filled in; six tests |
 
 What the spike proves, in order, each a separate pass/fail on the owner's side:
 
@@ -52,7 +52,7 @@ The owner's steps, in order (the agent cannot do any of them):
 - Run the workflow; watch the build; on the iPad install TestFlight, accept the invitation, install, launch.
 - Record the five pass/fail lines in `RESULTS.md` (module J) with the date and the build number.
 
-What the spike deliberately leaves for K2: pairing and the Keychain, the download delegate to Files, the smoke
+What the spike deliberately left for the native client (module L): pairing and the Keychain, the download delegate to Files, the smoke
 `XCUITest`, the 90-day refresh, the Tailscale-or-`.local` decision (made by line 5 above).
 
 ## 1. Scope
@@ -64,9 +64,10 @@ request except to the server the person names); notifications (later, if ever); 
 
 ## 2. Current state (as of `1a0ae20a`)
 
-`shell/` (with `shell/ci_scripts/`) and `tests/test_shell_project.py` exist (§0): the spike. What the full shell builds on:
-`form/web` (module D), the engine's API and pairing (module B §2.4), the TLS edge (module C) or Tailscale's HTTPS
-(module C §3.3), `brand/` for the icon, `form/__init__.py`'s `__version__` for the marketing version.
+`shell/` (with `shell/ci_scripts/`) and `tests/test_shell_project.py` exist (§0): the spike and its replacement by the
+probe scaffold. What the native client (module L) builds on: the engine's API and pairing (module B §2.4), the TLS edge
+(module C) or Tailscale's HTTPS (module C §3.3), `brand/` for the icon, `form/__init__.py`'s `__version__` for the
+marketing version.
 
 ## 3. Changes
 
@@ -77,11 +78,12 @@ shell/
   project.yml                 # XcodeGen spec: the whole project, in text (no .xcodeproj is committed; exists)
   Sources/
     FormShellApp.swift        # @main, WindowGroup (exists)
-    ServerSettings.swift      # the engine URL in the app's defaults (exists); the pairing link and the Keychain in K2
-    WebView.swift             # WKWebView: navigation delegate, the "not answering" page (exists); the download delegate in K2
-    ContentView.swift         # the window and the Server sheet (exists); pairing fields in K2
+    ServerSettings.swift      # the engine URL in the app's defaults (exists)
+    Core/                     # Experiment, ExperimentResult, Report, ReportStore, Engine, Registry (exists)
+    App/                      # the experiment list, detail, report, server sheet (exists)
   Resources/Assets.xcassets   # AppIcon from brand/ (exists)
-  FormShellUITests/Smoke.swift# optional XCUITest (K2)
+  FormShellTests/             # XCTest: report, geometry, registry (exists)
+  FormShellUITests/Smoke.swift# XCUITest (exists)
   ci_scripts/ci_post_clone.sh # beside the project (Xcode Cloud's rule), run with this folder as its working directory (exists)
 ```
 
@@ -109,28 +111,47 @@ shell/
 ```yaml
 name: FormShell
 options:
-  bundleIdPrefix: <reverse-dns of the team, e.g. com.example>
+  bundleIdPrefix: com.neurio
   deploymentTarget:
-    iPadOS: "17.0"
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Versions.xcconfig
+  Release: Versions.xcconfig
 settings:
   base:
-    MARKETING_VERSION: "<read from form/__init__.py by ci_post_clone.sh>"
-    CURRENT_PROJECT_VERSION: "<git commit count, by the same script>"
-    GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Form Studio talks to the engine on your own network."
-    INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-    DEVELOPMENT_TEAM: "<team id>"
+    DEVELOPMENT_TEAM: "YFBXK6KCL6"
     CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.10"
 targets:
   FormShell:
     type: application
     platform: iOS
-    sources: [Sources, Resources]
+    sources:
+      - path: Sources
+      - path: Resources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Form Studio
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: Form Studio talks to the engine on your own network.
+        NSCameraUsageDescription: Take a photo to attach to a conversation.
+        NSPhotoLibraryUsageDescription: Attach a picture from your photo library.
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: <prefix>.formstudio
-        TARGETED_DEVICE_FAMILY: "2"          # iPad
+        PRODUCT_BUNDLE_IDENTIFIER: com.neurio.formstudio
+        TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+  FormShellTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [FormShellTests]
+    dependencies: [target: FormShell]
   FormShellUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -138,9 +159,12 @@ targets:
     dependencies: [target: FormShell]
 schemes:
   FormShell:
-    build: { targets: { FormShell: all } }
-    test: { targets: [FormShellUITests] }
+    build: { targets: { FormShell: all, FormShellTests: [test], FormShellUITests: [test] } }
+    test: { targets: [FormShellTests, FormShellUITests] }
+    archive: { config: Release }
 ```
+
+The full spec is `shell/project.yml`.
 
 XcodeGen runs on Linux (its release is an artifact bundle with a Linux binary; it is also on Homebrew), so the
 agent on the Pi writes and validates the spec there, and nothing binary is ever committed.
@@ -163,8 +187,8 @@ agent on the Pi writes and validates the spec there, and nothing binary is ever 
   - Default start conditions are pull requests / pushes to `main`; set *push to `pi-shell-spike`* (manual kept).
   - `ci_post_clone.sh` runs with `shell/ci_scripts` as its working directory and must sit **beside the project**:
     at the repository root it is never found, and the run fails with "Project … does not exist".
-  - For the real shell's workflow later (`shell`, K2): *Start conditions*: push to `dev` that changes `shell/` (the
-    script lives under it), and manually.
+  - For the native client's workflow (`12-native-client.md` §3): *Start conditions*: push to `pi-shell-spike` that
+    changes `shell/` (only the integrator pushes), and manually.
   - *Actions*: build (archive, Release, the `FormShell` scheme), test (the optional smoke), analyze.
   - *Distribute*: TestFlight, internal testers only (no Beta App Review).
   - *Environment*: the current Xcode and macOS; signing with the team's cloud-managed certificates (if Xcode Cloud
@@ -176,7 +200,7 @@ agent on the Pi writes and validates the spec there, and nothing binary is ever 
   into `shell/Versions.xcconfig`, which `project.yml` includes, then `xcodegen generate`. The generated
   `Info.plist` carries `$(MARKETING_VERSION)`/`$(CURRENT_PROJECT_VERSION)`, not literals. No secrets: Xcode Cloud
   signs with its own credentials.
-- Starting a build from the Pi: a push to `dev`, or the App Store Connect API (`CiBuildRun`, Apple:
+- Starting a build from the Pi: a push to `pi-shell-spike` by the integrator, or the App Store Connect API (`CiBuildRun`, Apple:
   *Xcode Cloud Workflows and Builds*) with a team API key — only if the owner wants the §3.5 automation.
 
 ### 3.5 The 90-day treadmill
@@ -218,10 +242,10 @@ A TestFlight build expires after 90 days. Two ways to keep the shell installable
 
 - Rule 7: the shell makes no request except to the engine the person named; no analytics, no crash SDK, no
   attribution; the only network peer is the engine's host (and Apple's TestFlight before the first launch).
-- Rule 6: nothing in the shell approves a release.
+- Rule 6: no agent approves; a paired client may approve from the app (D11).
 - `docs/RELEASING.md`: the shell's version is the engine's version (`MARKETING_VERSION` from `form/__init__.py`),
   shown plain `X.Y.Z`; the build number is the commit count. No channel, no suffix.
-- `docs/WORKFLOW.md`: the branch is `pi-shell`; `scripts/premerge.sh` cannot compile Swift on the Pi, so the
+- `docs/WORKFLOW.md`: the branch is `pi-shell-spike` (only the integrator pushes); `scripts/premerge.sh` cannot compile Swift on the Pi, so the
   Xcode Cloud build of the merge result is the gate for `shell/` changes; the Python tests below run on the Pi.
 - `tests/test_neutral_names.py` does not scan Swift; keep its strings neutral anyway (the test is the rule, not
   the scope).
@@ -231,8 +255,8 @@ A TestFlight build expires after 90 days. Two ways to keep the shell installable
 - `tests/test_shell_project.py` (on the Pi, written): the spec's `sources` paths exist; the usage strings and
   `ITSAppUsesNonExemptEncryption: false` are in the spec; no `NSAppTransportSecurity` and no `http://` literal in
   `Sources/`; no `.xcodeproj`, `Versions.xcconfig` or generated `Info.plist` is tracked; `ci_post_clone.sh` has the
-  executable bit (and git keeps it as 100755), passes `sh -n`, uses `CI_PRIMARY_REPOSITORY_PATH`; the owner's Team
-  ID and bundle id prefix are filled in (this one fails on purpose until they are). Five tests.
+  executable bit (and git keeps it as 100755), passes `sh -n`, uses `CI_PRIMARY_REPOSITORY_PATH`; the test targets and
+  smoke file exist; the owner's Team ID and bundle id prefix are filled in. Six tests.
 - On a Mac with only the command-line tools (as was done here): `swiftc -typecheck -sdk "$(xcrun --sdk macosx
   --show-sdk-path)" -target arm64-apple-macos14.0 -warnings-as-errors shell/Sources/*.swift` — the whole app but
   the `#if os(iOS)` lines; and `sh shell/ci_scripts/ci_post_clone.sh` with an XcodeGen on `PATH`, then
@@ -253,8 +277,8 @@ A TestFlight build expires after 90 days. Two ways to keep the shell installable
 
 ## 8. Risks and open questions
 
-- No local compile: a Swift typo is a ten-minute cloud build away. The mitigation is scope: the shell stays thin;
-  every feature goes into `form/web` first.
+- No local compile: a Swift typo is a ten-minute cloud build away. The mitigation is module L's scaffold and
+  conservative APIs; `form/web` stays the browser fallback.
 - ATS with a private CA on `.local` (§3.6): verify on the first build; the fallback is Tailscale's name.
 - The programme fee and, beyond 25 hours, Xcode Cloud's meter: a build per push to `shell/` is the discipline.
 - iPadOS version of the owner's iPad vs the workflow's Xcode: Xcode Cloud's Xcode is current; set

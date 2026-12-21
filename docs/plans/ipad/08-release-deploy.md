@@ -5,10 +5,13 @@ to "can a native test build go on the iPad without macOS?". Depends on B. Uses C
 
 ## 1. What "a test build of the iPad app" means here
 
-The iPad app is `form/web`, served by the engine; it has no build step and no bundle. A test build is therefore
-**an engine revision deployed on the Pi**: a release tag (`vX.Y.Z` from `main`) or a development branch under test.
-The iPad shows the engine's version from `/healthz` (module B §2.3) on the pairing screen and in the inspector; the
-service worker (module D §5) picks up new static files on the next launch and offers a reload.
+The iPad app is the native SwiftUI client (D1, `12-native-client.md`), built by Xcode Cloud and installed through
+TestFlight; `form/web` is the browser fallback served by the engine, with no build step and no bundle. A native build
+is a push to `pi-shell-spike` (only the integrator pushes; one push is one Xcode Cloud build) and its TestFlight
+install. A test build of the fallback is **an engine revision deployed on the Pi**: a release tag (`vX.Y.Z` from
+`main`) or a development branch under test. Both clients show the engine's version from `/healthz` (module B §2.3) on
+the pairing screen and in the inspector; the web fallback's service worker (module D §5) picks up new static files on
+the next launch and offers a reload.
 
 There is no update channel and no "test" channel in the product (`docs/RELEASING.md`: one release line, no
 channels, the version shown plain `X.Y.Z`). Which revision the Pi runs is a deployment choice, made by the person
@@ -16,10 +19,10 @@ who runs `deploy.sh`, recorded in `<data>/deployed.json`, never surfaced as a ch
 
 ## 2. Where the work lands
 
-Per `docs/WORKFLOW.md`: branches from `origin/dev` in worktrees, PRs against `dev`, `scripts/premerge.sh` before a
-merge. The agent on the Pi works in its own checkout on a branch (`10-agent-runbook.md`); the Pi's *serving*
-checkout is separate (`~/form-studio` for the service, the agent's worktree elsewhere) so a half-finished branch is
-never what the iPad talks to.
+Per `docs/WORKFLOW.md`: branches are made from `pi-shell-spike` in a Ghostex worktree; only the integrator merges the
+wave and pushes `pi-shell-spike` (one push is one Xcode Cloud build); `scripts/premerge.sh` runs before a merge. The
+agent on the Pi works in its worktree; the Pi's *serving* checkout is separate (`~/form-studio` for the service, the
+agent's worktree elsewhere) so a half-finished branch is never what the iPad talks to.
 
 ## 3. `packaging/pi/deploy.sh`
 
@@ -59,21 +62,21 @@ The script is POSIX sh like `setup.sh`, asks nothing (the person ran it), and ne
 
 ## 5. A native iPad app without macOS — the recorded answer
 
-**Not needed for this plan, and not clean.** The options, with what was verified in December 2026:
+**A native iPad app without macOS was the question; the answer is Xcode Cloud + TestFlight.** The options, with what
+was verified in December 2026:
 
 | Route | Needs | Gives | Verdict |
 |---|---|---|---|
-| **Web app / Home Screen (this plan)** | nothing from Apple | the full client; "deploy" is `deploy.sh` | **Chosen.** No account, no signing, no Mac, no expiry |
-| **Xcode Cloud + TestFlight (module K)** | the paid programme ($99/yr; 25 compute hours/month included), a GitHub repository, a rented Mac for about an hour of one-time setup | Apple builds, signs and distributes from a push; the iPad installs from TestFlight; builds expire after 90 days | **Chosen for the optional native shell**: Apple-sanctioned, no Mac after setup, and the developer never compiles locally (the shell stays thin for that reason) |
+| **Web app / Home Screen (`form/web`)** | nothing from Apple | the browser fallback; "deploy" is `deploy.sh` | **Not the product.** Kept as the browser fallback (D1) |
+| **Xcode Cloud + TestFlight (module L)** | the paid programme ($99/yr; 25 compute hours/month included), a GitHub repository, a rented Mac for about an hour of one-time setup | Apple builds, signs and distributes from a push; the iPad installs from TestFlight; builds expire after 90 days | **Chosen (D1): the native app is the client.** Apple-sanctioned, no Mac after setup, and the developer never compiles locally |
 | **AltLinux / AltStore on Linux, Sideloadly** | a built `.ipa`, an Apple ID (free: 7-day expiry, 3 sideloaded apps, 10 App IDs/week) | installs and re-signs an existing IPA | Install-only; the IPA still has to be built somewhere |
 | **ideviceinstaller 1.2.0 (libimobiledevice)** | a signed IPA with an ad-hoc or development profile (the paid programme) | USB install from Linux | Works for older iOS; its tracker has open iOS 17 install failures; fragile for a dev iPad on a current iOS |
 | **Swift Playgrounds 4 on the iPad** | nothing | SwiftUI apps built and run on the iPad itself | Possible for a tiny SwiftUI shell; the app's support status is uncertain and the project types are limited; not a path for this codebase |
 | **Expo Go / EAS** | a React Native project | a JS app on the iPad from a LAN server; cloud builds | A WebView shell around the same page, with a new toolchain |
 
-The recommendation stands: the web app is the iPad app. If a native shell earns its place (Share extensions,
-Files-app integration, a custom 3D renderer), the honest route is Xcode Cloud + TestFlight with the paid programme
-and a rented Mac for the one-time setup — module K. The engine's HTTP API (`/v1`, OpenAPI generated) is the contract
-either way, which is what makes the native question cheap to defer. The routes below are kept for the record:
+The recommendation is the native app (D1): built by Xcode Cloud and installed through TestFlight with the paid
+programme and one rented-Mac session (module L, `12-native-client.md`). The engine's HTTP API (`/v1`, OpenAPI
+generated) is the contract either way. The routes below are kept for the record:
 
 | Route | Needs | Gives | Verdict |
 |---|---|---|---|
@@ -91,8 +94,8 @@ either way, which is what makes the native question cheap to defer. The routes b
 
 - `tests/test_packaging_pi.py`: `deploy.sh` passes `sh -n`; `--status` on a non-deployed tree says so without
   failing; `deployed.json` is append-only (a unit test on the helper, if the logic moves into `form/deploy.py` —
-  preferable: keep the shell thin and test the Python).
-- On the Pi: `deploy.sh origin/dev --dirty` for development, `deploy.sh v1.2.1` for a release; the iPad's pairing
+  preferable: keep the deploy script thin and test the Python).
+- On the Pi: `deploy.sh <branch-or-sha> --dirty` for development, `deploy.sh v1.2.1` for a release; the iPad's pairing
   screen shows the new version within one launch; `--rollback` returns to the previous sha with a healthy smoke.
 
 ## 8. Risks and open questions
@@ -100,5 +103,5 @@ either way, which is what makes the native question cheap to defer. The routes b
 - A deploy while the iPad is mid-conversation: the restart cancels running jobs (`serve()`'s `finally`: "running
   jobs end as cancelled"); `deploy.sh` should refuse while a job is running unless `--force`, reading the activity
   feed (`/api/activity`) for a running job first.
-- Keeping the agent's worktree and the serving checkout apart needs two `.venv`s on the SSD (about 1.5 GB each):
-  acceptable; `setup.sh` creates the second only when asked.
+- Keeping the agent's worktree and the serving checkout apart needs no second `.venv`: the worktree uses the serving
+  checkout's `.venv` (about 1.5 GB on the SSD).

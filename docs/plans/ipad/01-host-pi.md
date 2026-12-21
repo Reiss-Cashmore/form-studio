@@ -78,7 +78,7 @@ Depends on nothing. Unblocks every other module.
 
 ## 7. Risks and open questions
 
-- SD-card wear if the person insists on SD; the check in §2.2 only warns.
+- SD-card wear if the person insists on SD; the check in §2 (Storage check) only warns.
 - The Debian `nodejs` on trixie may lag the agent CLI's minimum; use the NodeSource 22.x build if `claude --version`
   refuses to start.
 - Memory: 8 GB. Two workers with a 1536 MB budget (the unit sets `FORM_KERNEL_WORKER_MB`), 2 GB of zram; one worker

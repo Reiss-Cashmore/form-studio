@@ -6,11 +6,11 @@ document in the same change and say so).
 
 ## Read, in this order
 
-1. `README.md` — the shape, the eight decisions, the modules, the phases, the rules that bind.
+1. `README.md` — the shape, the decisions (D1–D12), the modules, the phases, the rules that bind.
 2. `10-agent-runbook.md` — your environment, the order of work, every "stop and ask", what to report.
 3. `09-testing.md` — what you run, what the owner checks by hand, what "done" means for each module.
 4. The module document you are on (`01` … `08`), each with *Current code*, *Changes*, *Interfaces*, *Rules*,
-   *Tests*, *Acceptance*, *Risks*.
+   *Tests*, *Acceptance*, *Risks*; for the native client, `12-native-client.md`.
 
 ## The work, in one paragraph
 
@@ -23,8 +23,7 @@ TestFlight — `12-native-client.md`, amended 2026-12-20): because nobody who wr
 a probe harness that measures the open questions (TLS on `.local`, the renderer, the pen, lists, the LAN) and posts
 one report to the engine; the app itself is planned from those numbers, and the Pencil is implemented last. Nothing
 about the kernel, the slicers or the evidence record moves. The Xcode Cloud route is already proved (`shell/`,
-`RESULTS.md`). A later module (K2) turns the spike into the full native shell, on the owner's
-word.
+`RESULTS.md`), and the native client is module L (`12-native-client.md`).
 
 ## Rules (binding; the runbook has the rest)
 
@@ -34,9 +33,9 @@ word.
 - Never print, log or paste the token, the agent key or a pairing link anywhere but the owner's terminal.
 - Never spend the owner's money without asking: the Apple programme, Xcode Cloud hours, a rented Mac, a workflow
   that stores an API key in GitHub.
-- Every change lands as its own branch (`docs/WORKFLOW.md`); `dev` is gone from the remote (2026-12-20), so branch
-  from `pi-shell-spike` until it is back, and only the integrator pushes `pi-shell-spike` (a push is an Xcode Cloud
-  build). Tests named and green; measured numbers with the command that produced them and their evidence class.
+- Every change lands as its own branch in a Ghostex worktree from `pi-shell-spike`; only the integrator pushes
+  `pi-shell-spike` (one push is one Xcode Cloud build). Tests named and green; measured numbers with the command
+  that produced them and their evidence class.
 - "Stop and ask" means stop. Write the question into the worktree as `BLOCKED.md` and end your turn.
 
 ## Done

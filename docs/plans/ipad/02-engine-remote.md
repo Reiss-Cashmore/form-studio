@@ -67,7 +67,7 @@ with Caddy in front (module C); `0.0.0.0` is the plain-HTTP bring-up mode and th
    more than 10 failed authentications in a minute → 429 for that peer until the minute passes. `07-security-privacy.md` §3.
 5. **Body cap**: `_body()` (`:122`) takes the cap from the handler: 300 000 000 as today without `remote`;
    `remote.max_body` with it (default 64 MiB: an iPad photo is 3–5 MB, a camera scan tens; a 500 MB scan goes by
-   the laptop and the tunnel, or by the chunked route of `04-web-client.md` §3.3 later). Over the cap → 413 with
+   the laptop and the tunnel, or by the chunked route of `04-web-client.md` §7 later). Over the cap → 413 with
    the limit in the message.
 
 Without `remote`, `_guard` is byte-for-byte today's.

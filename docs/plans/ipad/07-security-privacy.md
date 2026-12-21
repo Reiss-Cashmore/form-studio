@@ -14,10 +14,10 @@ switches for a headless Pi, secrets handling, and what the audit trail holds. De
 | Caddy's root key | `/var/lib/caddy/…` | the `caddy` user |
 | Telemetry and metrics | `<data>/.metrics/` | local; never sent from the Pi (§4) |
 
-The network is a home LAN: family, guests on the Wi-Fi, every device the router lets reach the Pi. The threat is
-not a nation state; it is a curious device, a leaked URL, a reused token after an iPad is sold, and the owner's
-own mistakes (a token pasted into a chat). The design answers each: TLS on the LAN (Caddy), a token in a URL
-fragment that never reaches a server log, rotation by deleting one file, and bodies capped.
+The network is a home LAN; the design assumes hardware and a deployment the owner controls. The threat is a curious
+device, a leaked URL, a reused token after an iPad is sold, and the owner's own mistakes (a token pasted into a chat).
+The design answers each: TLS on the LAN (Caddy), a token in a URL fragment that never reaches a server log,
+rotation by deleting one file, and bodies capped.
 
 ## 2. The token and the cookie (module B §2.4, repeated here as the policy)
 
@@ -25,7 +25,7 @@ fragment that never reaches a server log, rotation by deleting one file, and bod
   on the Pi: one secret to rotate, not two.
 - **Pairing** hands the token to a device over TLS once; the device keeps a `SameSite=Strict; HttpOnly; Secure`
   cookie for a year and the bearer in `localStorage`. There is no device list: a cookie is the token. Revoking one
-  device means rotating the token and re-pairing the others — acceptable for a household; say so on the page.
+  device means rotating the token and re-pairing the others.
 - **Rotation**: `rm ~/FORM/http_api_token && systemctl --user restart form-studio`, then `form serve --print-token`
   for each device. `setup.sh` prints these two lines under "If an iPad is lost".
 - **The pairing link** is `https://formstudio.local:8443/pair#token=<t>`: the fragment is never sent in a request,
@@ -85,11 +85,12 @@ limit trusts Caddy to set the header: never expose the engine's port directly wh
 ## 7. The audit trail
 
 - Engine access lines (module B §2.7): peer, method, path (no query), status, ms — in the journal.
-- Caddy's JSON log: the TLS side of the same requests, 7 days.
+- Caddy's JSON log: the TLS side of the same requests, rotated by Caddy's own `log` block (`roll_size 20MiB`,
+  `roll_keep 3`).
 - `st.activity(...)` (the engine's own activity feed, `/api/activity`) already records what was asked and by whom
   (`by="you"`/agent); the page shows it; nothing new to add.
 - Rotation events: the start line says "token file was created" on first start; after a rotation the same line
-  appears again — enough for a household.
+  appears again — enough for the owner.
 
 ## 8. Tests
 
@@ -103,7 +104,5 @@ on `/api/pair`. And a test that the unit file (`packaging/pi/form-studio.service
 
 - A lost iPad keeps a valid cookie until the token is rotated; the page's "Unpair" only helps if the person does it
   before losing the device. State it on the pairing screen.
-- No per-device sessions: a household is the design assumption; a shared workshop would need device list and
-  per-device tokens (a later change in `form/server.py`, not a rewrite: the guard would accept a set of tokens).
 - Full-disk encryption on the SSD (LUKS) is the person's call; it makes headless reboots need a passphrase unless
   a TPM or dropbear unlock is set up. Mentioned, not planned.

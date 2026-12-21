@@ -34,7 +34,7 @@ QIDISlicer, ElegooSlicer and Snapmaker Orca have no arm64 build.
    to `~/.local/bin/prusa-slicer-cli` (the Xvfb wrapper); `setup.sh` has seeded `~/.config/PrusaSlicer/vendor` from
    the package's bundles, so the adapter finds presets through the wrapper (`Bundle` reads that folder first).
    Record which way worked in `packaging/pi/README.md` (it currently says "unverified").
-3. Record the slice time and the layer count in the pull request; `bench.json` carries `slice_s` per recipe.
+3. Record the slice time and the layer count in the branch report; `bench.json` carries `slice_s` per recipe.
 
 ### 2.2 The evidence names the slicer (one check, maybe one line)
 
@@ -113,7 +113,7 @@ other slicing tests).
 - A coupon sliced on the Pi: `layers` from `parse_layers` is a list, `time_s` recorded, the G-code in the design's
   `artifacts/` under its key, the evidence row names `PrusaSlicer 2.9.2` and `arm64`.
 - The other slicing tests (`tests/test_slicers.py`, `tests/test_slicer_open.py`; they skip without a slicer) run
-  on the Pi with the Debian build instead of skipping: list which passed in the pull request.
+  on the Pi with the Debian build instead of skipping: list which passed in the branch report.
 - If §2.5 is built: `tests/test_remote_adapter.py` green on a machine with a slicer; a design sliced "remotely"
   from the Pi to a laptop shows the remote's version and machine in its evidence.
 

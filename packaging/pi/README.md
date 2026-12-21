@@ -5,10 +5,9 @@ the agent. The iPad is a client over the local network. This folder is **phase 0
 measured, and reachable through an ssh tunnel, with no change to the engine.
 
 ```
-iPad (Safari)  ── LAN ──►  (phase 1: a remote mode for form/server.py, TLS in front)
-laptop (browser) ─ ssh ─►  Pi 5: form serve ─► kernel workers (OCCT) ─┐
-                                   │                                ├► ~/FORM (data, on the SSD)
-                                   └► PrusaSlicer CLI (apt, arm64) ──┘
+iPad (native app or browser) ── LAN, TLS ──► Caddy :8443 ─► Pi 5: form serve ─► kernel workers (OCCT) ─┐
+laptop (browser) ─ ssh ─► 127.0.0.1:4173 on the Pi       │                                              ├► ~/FORM (data, on the SSD)
+                                                         └► PrusaSlicer CLI (apt, arm64) ───────────────┘
 ```
 
 What was checked when this was written (December 2026) and what is an estimate:
@@ -37,15 +36,18 @@ What was checked when this was written (December 2026) and what is an estimate:
 ```sh
 git clone <your fork> && cd form-studio
 packaging/pi/setup.sh --check        # what is missing; installs nothing
+packaging/pi/setup.sh --edge-only    # install only the Caddy TLS edge and export the CA root
 packaging/pi/setup.sh                # asks before each step that installs something (--yes for no prompts)
 ```
 
-`setup.sh` installs the apt packages (git, curl, build-essential, xvfb, prusa-slicer, the system libraries OCP links),
+`setup.sh` installs the apt packages (git, curl, build-essential, xvfb, prusa-slicer, caddy, openssl, the system libraries OCP links),
 uv, the checkout's `.venv` (`run.sh` does the same), the native ports when Rust is there, the config file from
 `studio.toml.example` (never over an existing one), PrusaSlicer's shipped bundles in `~/.config/PrusaSlicer/vendor`
-(so the adapter finds presets without the program ever being opened), an optional systemd **user** unit, and ends with
-`form setup --check`. It never runs a fix from `form setup`, never uses sudo without saying so, and is for aarch64
-only (`install.sh` is for the other machines).
+(so the adapter finds presets without the program ever being opened), an optional systemd **user** unit, the Caddy
+site file (`/etc/caddy/Caddyfile.d/form-studio.caddy` with a yes) with the CA root exported to
+`/var/lib/form-studio/ca.cer`, and ends with `form setup --check`. `--edge-only` runs just the Caddy step. It never
+runs a fix from `form setup`, never uses sudo without saying so, and is for aarch64 only (`install.sh` is for the
+other machines).
 
 ## 2. The config file
 
@@ -77,14 +79,24 @@ or, in the background from login (at boot after `sudo loginctl enable-linger $US
 systemctl --user start form-studio && journalctl --user -u form-studio -f
 ```
 
-The engine binds loopback (`form/server.py` refuses anything else). From a laptop on the LAN, a tunnel is enough
+The engine binds loopback by default (`form/server.py` refuses anything else unless `[server] allow_remote = true`);
+the Pi keeps it on `127.0.0.1` behind Caddy. From a laptop on the LAN, a tunnel is enough
 to use the web page or the desktop app against the Pi today:
 
 ```sh
 ssh -N -L 4173:127.0.0.1:4173 pi@formstudio.local      # then http://127.0.0.1:4173 on the laptop
 ```
 
-The iPad over the LAN needs the engine's remote mode (phase 1, below); an ssh app with port forwarding works meanwhile.
+The iPad reaches the Pi over the LAN through remote mode and the Caddy TLS edge; an ssh app with port forwarding
+works as a fallback.
+
+### Token and log rotation
+
+- **If an iPad is lost (rotate the token):** `rm ~/FORM/http_api_token && systemctl --user restart form-studio`, then
+  `form serve --print-token` for each device (`docs/plans/ipad/07-security-privacy.md` §2).
+- **Caddy access log rotation:** `packaging/pi/caddy/form-studio.caddy` already rolls `/var/log/caddy/form-studio.log`
+  inside Caddy (`roll_size 20MiB`, `roll_keep 3`). Do not install a `logrotate` config for that file; two rotators
+  would fight.
 
 ### Token and log rotation
 
@@ -107,17 +119,17 @@ give the multiplier for `FORM_BUILD_TIMEOUT` and `FORM_FEATURE_BUDGET` (the unit
 quiet-machine numbers), and they say whether slicing stays on the Pi or moves behind a `form.adapters.remote`
 (a day or two: the five adapter functions over HTTP to a machine with Orca/Prusa on x86).
 
-## 5. Not here yet
+## 5. Beyond phase 0
 
 The plan for everything below, with a deep dive per module and the agent's order of work, is `docs/plans/ipad/`
 (start with its `README.md`).
 
-- **Phase 1, the engine's remote mode** (`form/server.py`): an opt-in non-loopback bind, the bearer token mechanism
-  `form/http_api.py` already has, the origin check against the Pi's own address instead of hardcoded loopback, a body
-  cap off loopback, tests. TLS from Caddy in front (`tls internal`, its root installed on the iPad) once the web page
-  should be a home-screen app; plain HTTP works in Safari until then (`form/web` uses no secure-context API).
-- **Phase 2, the touch pass on `form/web`**: layout, uploads from the Files app, downloads of `outputs/`, the
-  the read-only Bench, checks and outputs panels. Kept as the browser fallback (a laptop over the tunnel).
+- **Remote mode and the TLS edge** are in the repository: `form/server.py` reads `[server] allow_remote`,
+  `public_url` and `max_body_mb`; the Caddy site file is `packaging/pi/caddy/form-studio.caddy`, installed by
+  `setup.sh` (or `setup.sh --edge-only`), which exports the CA root to `/var/lib/form-studio/ca.cer`. The iPad trusts
+  that root before using `https://formstudio.local:8443`.
+- **The browser fallback `form/web`** (pairing, touch pass, uploads, downloads, read-only panels, installable app)
+  is kept as the browser fallback (a laptop over the tunnel).
 - **The iPad app is native** (decided 2026-12-20, `docs/plans/ipad/12-native-client.md`): a SwiftUI client built by
   Xcode Cloud, installed through TestFlight, paired by the same link. Its first builds are a probe harness that posts
   one report per run to the engine; the reports are kept under `<data>/probes/<name>/` (the engine routes

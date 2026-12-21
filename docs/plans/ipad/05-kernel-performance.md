@@ -41,7 +41,7 @@ curl -sO https://raw.githubusercontent.com/kaizensx/form-studio/ci-assets/bench/
 ```
 
 From these: `factor = median over recipes of geometry_s(Pi) / geometry_s(CI runner)`, the same for `checks_s` and
-`slice_s`, and the ports' share (`geometry_s` with and without). Put the summary in the pull request; the raw
+`slice_s`, and the ports' share (`geometry_s` with and without). Put the summary in the branch report; the raw
 `bench.json` goes to `bench.py append` in the Pi's data folder (not to `docs/`). Expect, as an estimate to be
 replaced by these numbers, a factor of 3–8 for geometry and 5–10 for slicing.
 
@@ -113,7 +113,7 @@ per pool assignment (`:88 _trace_pick`). The acceptance run reads it: the slowes
 
 ## 6. Acceptance
 
-- `bench.json` from the Pi exists; its `totals` are in the pull request.
+- `bench.json` from the Pi exists; its `totals` are in the branch report.
 - Three recipes from the bench (one small, one medium, the heaviest that completed on the CI runner) build on the
   Pi with `FORM_MACHINE_FACTOR` unset and no timeout: the measured factor carried them.
 - `machine.json` in the data folder; the start line names the factor.
