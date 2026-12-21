@@ -146,13 +146,10 @@ final class InkCanvas: UIView {
         let now = ProcessInfo.processInfo.systemUptime
         let point = recognizer.location(in: self)
 
-        var zOffsetValue: Double?
-        if #available(iOS 16.4, *) {
-            let z = Double(recognizer.zOffset)
-            zOffsetValue = z
-            zOffsetMin = zOffsetMin.map { min($0, z) } ?? z
-            zOffsetMax = zOffsetMax.map { max($0, z) } ?? z
-        }
+        let z = Double(recognizer.zOffset)
+        let zOffsetValue: Double? = z
+        zOffsetMin = zOffsetMin.map { min($0, z) } ?? z
+        zOffsetMax = zOffsetMax.map { max($0, z) } ?? z
 
         switch recognizer.state {
         case .began:
@@ -187,9 +184,11 @@ final class InkCanvas: UIView {
         recordingStartUptime = now
         onStatusUpdate?("Hovering... keep Pencil above canvas for 5 s")
         completionTimer = Timer.scheduledTimer(withTimeInterval: Self.recordDurationSeconds, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            self.hoverWindowEnded = true
-            self.onStatusUpdate?("Hover recorded. Now touch the canvas with Apple Pencil.")
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.hoverWindowEnded = true
+                self.onStatusUpdate?("Hover recorded. Now touch the canvas with Apple Pencil.")
+            }
         }
     }
 
@@ -367,7 +366,9 @@ final class InkCanvas: UIView {
         recordingStartUptime = now
         onStatusUpdate?("Recording for 5 s...")
         completionTimer = Timer.scheduledTimer(withTimeInterval: Self.recordDurationSeconds, repeats: false) { [weak self] _ in
-            self?.finishStrokeMode()
+            MainActor.assumeIsolated {
+                self?.finishStrokeMode()
+            }
         }
     }
 

@@ -41,7 +41,7 @@ final class ProbeRunner: ObservableObject {
 
         let experiments: [Experiment]
         if onlyLogic {
-            experiments = Registry.all.filter { $0.needs.isSubset(of: [.nothing, .cloud]) }
+            experiments = Registry.all.filter { $0.needs.contains(.cloud) }
         } else {
             experiments = Registry.all
         }
@@ -106,6 +106,23 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let report = runner.latestReport, let url = runner.latestReportURL {
+                    Section("Latest Report") {
+                        NavigationLink {
+                            ReportView(report: report, fileURL: url)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(report.name)
+                                    .font(.headline)
+                                Text("\(report.results.count) results")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        ShareLink("Share Report JSON", item: url)
+                    }
+                }
+
                 Section("Experiments") {
                     ForEach(Registry.all, id: \.id) { experiment in
                         let result = runner.resultsByID[experiment.id]
@@ -124,23 +141,6 @@ struct ContentView: View {
                                 StatusBadge(status: result?.status)
                             }
                         }
-                    }
-                }
-
-                if let report = runner.latestReport, let url = runner.latestReportURL {
-                    Section("Latest Report") {
-                        NavigationLink {
-                            ReportView(report: report, fileURL: url)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(report.name)
-                                    .font(.headline)
-                                Text("\(report.results.count) results")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        ShareLink("Share Report JSON", item: url)
                     }
                 }
 

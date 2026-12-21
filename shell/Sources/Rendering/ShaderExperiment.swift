@@ -157,7 +157,7 @@ struct ShaderExperiment: Experiment {
         material.lightingModel = .constant
         material.isDoubleSided = true
         material.shaderModifiers = [
-            .geometry: "_geometry.color = vec4(_geometry.texcoords[0].x, 0.0, 1.0 - _geometry.texcoords[0].x, 1.0);"
+            .surface: "_surface.diffuse = vec4(_surface.diffuseTexcoord.x, 0.0, 1.0 - _surface.diffuseTexcoord.x, 1.0);"
         ]
         geometry.materials = [material]
         return SCNNode(geometry: geometry)

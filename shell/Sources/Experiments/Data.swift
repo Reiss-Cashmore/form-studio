@@ -224,7 +224,7 @@ private func truncatedBodySnippet(_ data: Data, maxChars: Int = 200) -> String {
 }
 
 private func findRecordedViewSampleURL() -> URL? {
-    let names = ["sample-view", "sample_view", "view"]
+    let names = ["view-sample", "sample-view", "sample_view", "view"]
     let subdirs: [String?] = [nil, "Fixtures", "Samples"]
     let fm = FileManager.default
 
@@ -261,7 +261,7 @@ private func findRecordedViewSampleURL() -> URL? {
 struct GeometryDecodeExperiment: Experiment {
     let id = "geometry"
     let question = "Does the engine's view payload decode?"
-    let needs: Set<ExperimentNeed> = [.nothing]
+    let needs: Set<ExperimentNeed> = [.nothing, .cloud]
 
     func run(engine: Engine?) async -> ExperimentResult {
         let start = CFAbsoluteTimeGetCurrent()
@@ -800,7 +800,7 @@ private final class BackgroundPollCoordinator {
         let bgStart = CFAbsoluteTimeGetCurrent()
 
         taskID = UIApplication.shared.beginBackgroundTask(withName: "probe-background-healthz") { [weak self] in
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 guard let self else { return }
                 self.expired = true
                 self.endedBy = "expirationHandler"

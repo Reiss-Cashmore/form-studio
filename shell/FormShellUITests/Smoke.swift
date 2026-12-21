@@ -15,8 +15,10 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(latestReportSummary.waitForExistence(timeout: 10))
         latestReportSummary.tap()
 
-        XCTAssertTrue(app.staticTexts["Device"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Model"].waitForExistence(timeout: 5))
+        let devicePred = NSPredicate(format: "label CONTAINS 'Device'")
+        let modelPred = NSPredicate(format: "label CONTAINS 'Model'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(devicePred).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(modelPred).firstMatch.waitForExistence(timeout: 5))
     }
 
     func testLaunchPerformance() throws {

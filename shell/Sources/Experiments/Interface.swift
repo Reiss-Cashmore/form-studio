@@ -432,18 +432,20 @@ private final class CollectionScrollViewController: UIViewController, UICollecti
         onStart()
         let deadline = Date().addingTimeInterval(5.0)
         timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] t in
-            guard let self else {
-                t.invalidate()
-                return
+            MainActor.assumeIsolated {
+                guard let self else {
+                    t.invalidate()
+                    return
+                }
+                if Date() >= deadline {
+                    t.invalidate()
+                    self.onComplete(self.prefetchedCount)
+                    return
+                }
+                self.targetRow = (self.targetRow + 45) % 5000
+                let indexPath = IndexPath(item: self.targetRow, section: 0)
+                self.collectionView?.scrollToItem(at: indexPath, at: .top, animated: false)
             }
-            if Date() >= deadline {
-                t.invalidate()
-                self.onComplete(self.prefetchedCount)
-                return
-            }
-            self.targetRow = (self.targetRow + 45) % 5000
-            let indexPath = IndexPath(item: self.targetRow, section: 0)
-            self.collectionView?.scrollToItem(at: indexPath, at: .top, animated: false)
         }
     }
 
@@ -1124,7 +1126,7 @@ struct ShareExperiment: Experiment {
 
         do {
             let projects = try await engine.listProjects()
-            guard let stepPath = Self.findSTEPOutputPath(in: projects) else {
+            guard let stepPath = try await Self.findSTEPOutputPath(in: projects, engine: engine) else {
                 let elapsedMs = max(0, Int((ProcessInfo.processInfo.systemUptime - start) * 1000))
                 return ExperimentResult(
                     id: id,
@@ -1190,22 +1192,30 @@ struct ShareExperiment: Experiment {
             let view = ShareProbeView(fileURL: fileURL, fileBytes: fileBytes, onComplete: finish)
             let host = UIHostingController(rootView: view)
             host.modalPresentationStyle = .formSheet
+            host.isModalInPresentation = true
             presenter.present(host, animated: false)
         }
     }
 
-    private static func findSTEPOutputPath(in projects: [JSONValue]) -> String? {
+    private struct ShareOutputsPayload: Decodable {
+        struct Entry: Decodable {
+            let file: String
+            let url: String?
+        }
+        let files: [Entry]
+    }
+
+    private static func findSTEPOutputPath(in projects: [JSONValue], engine: Engine) async throws -> String? {
         for project in projects {
-            guard case .object(let dict) = project else { continue }
-            for key in ["output_files", "outputs"] {
-                if case .array(let files) = dict[key] {
-                    for file in files {
-                        if case .string(let path) = file,
-                           path.lowercased().hasSuffix(".step") || path.lowercased().hasSuffix(".stp") {
-                            return path
-                        }
-                    }
-                }
+            guard case .object(let dict) = project,
+                  dict["error"] == nil || dict["error"] == .null,
+                  case .string(let pid) = dict["id"], !pid.isEmpty else { continue }
+            let outputs: ShareOutputsPayload = try await engine.request("/api/projects/\(pid)/outputs")
+            if let entry = outputs.files.first(where: {
+                let lower = $0.file.lowercased()
+                return lower.hasSuffix(".step") || lower.hasSuffix(".stp")
+            }) {
+                return entry.url ?? "/api/projects/\(pid)/file/outputs/\(entry.file)"
             }
         }
         return nil

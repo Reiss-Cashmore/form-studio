@@ -30,14 +30,15 @@ struct DNSExperiment: Experiment {
             )
         }
 
-        let portNumber = UInt16(engine.baseURL.port ?? 8443)
-        guard let nwPort = NWEndpoint.Port(rawValue: portNumber) else {
+        let rawPort = engine.baseURL.port ?? 443
+        guard let portNumber = UInt16(exactly: rawPort),
+              let nwPort = NWEndpoint.Port(rawValue: portNumber) else {
             return ExperimentResult(
                 id: id,
                 question: question,
                 status: .fail,
                 durationMs: 0,
-                notes: "Invalid port \(portNumber)."
+                notes: "Invalid port \(rawPort)."
             )
         }
 
@@ -338,7 +339,7 @@ struct PairExperiment: Experiment {
             let pairResponse = try await engine.rawRequest("/api/pair", method: "POST", body: nil, headers: [:])
             let pairStatus = pairResponse.response.statusCode
 
-            let cookies = HTTPCookieStorage.shared.cookies(for: engine.baseURL) ?? []
+            let cookies = engine.cookieStorage.cookies(for: engine.baseURL) ?? []
             let sessionCookie = cookies.first(where: { $0.name == "form_session" })
             let isHTTPOnly = sessionCookie?.isHTTPOnly ?? false
             let isSecure = sessionCookie?.isSecure ?? false

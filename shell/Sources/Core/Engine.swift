@@ -175,7 +175,7 @@ final class FormEngine: Engine {
     }
 
     func listProjects() async throws -> [JSONValue] {
-        let decoded: JSONValue = try await request("/api/projects")
+        let decoded: JSONValue = try await request("/api/studio")
         switch decoded {
         case .array(let items):
             return items

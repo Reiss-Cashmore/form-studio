@@ -48,7 +48,7 @@ enum Registry {
 struct ReportRoundTripExperiment: Experiment {
     let id = "report"
     let question = "Does the harness assemble and round-trip a report?"
-    let needs: Set<ExperimentNeed> = [.nothing]
+    let needs: Set<ExperimentNeed> = [.nothing, .cloud]
 
     func run(engine: Engine?) async -> ExperimentResult {
         let start = Date()
