@@ -183,22 +183,86 @@ fi
 fi
 
 # ---------------------------------------------------------------- Caddy TLS edge (module C)
-CADDY_SITE=/etc/caddy/Caddyfile.d/form-studio.caddy
-CADDY_MAIN=/etc/caddy/Caddyfile
-CA_CER=/var/lib/form-studio/ca.cer
-CA_ROOT=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
-if command -v caddy >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
-  if [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ]; then
-    need "Caddy TLS edge ($CADDY_SITE and $CA_CER)"
+CADDY_DIR=${FORM_CADDY_DIR:-/etc/caddy}
+CADDY_SITE=${FORM_CADDY_SITE:-$CADDY_DIR/Caddyfile.d/form-studio.caddy}
+CADDY_MAIN=${FORM_CADDY_MAIN:-$CADDY_DIR/Caddyfile}
+CA_DIR=${FORM_CA_DIR:-/var/lib/form-studio}
+CA_CER=${FORM_CA_CER:-$CA_DIR/ca.cer}
+CA_ROOT=${FORM_CA_ROOT:-/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt}
+CADDY_LOG_DIR=${FORM_CADDY_LOG_DIR:-/var/log/caddy}
+
+has_global_protocols() {
+  awk '
+    BEGIN { in_servers = 0; depth = 0; found = 0 }
+    {
+      line = $0
+      sub(/#.*/, "", line)
+      if (!in_servers && line ~ /^[[:space:]]*servers[[:space:]]*\{/) {
+        in_servers = 1
+        depth = 0
+      }
+      if (in_servers) {
+        if (line ~ /^[[:space:]]*protocols[[:space:]]+h1[[:space:]]+h2[[:space:]]*$/) found = 1
+        opens = gsub(/\{/, "{", line)
+        closes = gsub(/\}/, "}", line)
+        depth += opens - closes
+        if (depth <= 0) in_servers = 0
+      }
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$1"
+}
+
+ensure_caddy_main() {
+  if [ ! -s "$CADDY_MAIN" ]; then
+    printf '%s\n' \
+      '{' \
+      '	# HTTP/3 off until the iPad app'\''s QUIC connections to the edge are understood (21 Dec 2026): h2 only.' \
+      '	servers {' \
+      '		protocols h1 h2' \
+      '	}' \
+      '}' \
+      '' \
+      '# Form Studio on the Pi (docs/plans/ipad/03-edge-tls.md): the TLS edge in front of the loopback engine.' \
+      'import Caddyfile.d/*.caddy' | sudo tee "$CADDY_MAIN" >/dev/null
+    return 0
   fi
-  if [ "$CHECK" = 0 ] && { [ "$EDGE_ONLY" = 1 ] || [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ]; }; then
+  if ! has_global_protocols "$CADDY_MAIN"; then
+    tmp_caddy=$(mktemp)
+    {
+      printf '%s\n' \
+        '{' \
+        '	# HTTP/3 off until the iPad app'\''s QUIC connections to the edge are understood (21 Dec 2026): h2 only.' \
+        '	servers {' \
+        '		protocols h1 h2' \
+        '	}' \
+        '}' \
+        ''
+      sudo cat "$CADDY_MAIN"
+    } > "$tmp_caddy"
+    sudo tee "$CADDY_MAIN" < "$tmp_caddy" >/dev/null
+    rm -f "$tmp_caddy"
+  fi
+  if ! grep -qE '^[[:space:]]*import[[:space:]]+Caddyfile\.d/\*\.caddy\b' "$CADDY_MAIN" 2>/dev/null; then
+    printf '\nimport Caddyfile.d/*.caddy\n' | sudo tee -a "$CADDY_MAIN" >/dev/null
+  fi
+}
+
+if command -v caddy >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
+  caddy_main_ok=0
+  if [ -r "$CADDY_MAIN" ] && has_global_protocols "$CADDY_MAIN" \
+     && grep -qE '^[[:space:]]*import[[:space:]]+Caddyfile\.d/\*\.caddy\b' "$CADDY_MAIN" 2>/dev/null; then
+    caddy_main_ok=1
+  fi
+  if [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ] || [ "$caddy_main_ok" = 0 ]; then
+    need "Caddy TLS edge ($CADDY_MAIN, $CADDY_SITE and $CA_CER)"
+  fi
+  if [ "$CHECK" = 0 ] && { [ "$EDGE_ONLY" = 1 ] || [ ! -f "$CADDY_SITE" ] || ! cmp -s "$SELF/caddy/form-studio.caddy" "$CADDY_SITE" || [ ! -f "$CA_CER" ] || [ "$caddy_main_ok" = 0 ]; }; then
     if ask "Install Caddy TLS edge ($CADDY_SITE) and export CA root to $CA_CER (uses sudo)?"; then
-      sudo mkdir -p /etc/caddy/Caddyfile.d /var/lib/form-studio /var/log/caddy
-      sudo chown caddy:caddy /var/lib/form-studio /var/log/caddy
+      sudo mkdir -p "$(dirname "$CADDY_SITE")" "$CA_DIR" "$CADDY_LOG_DIR"
+      sudo chown caddy:caddy "$CA_DIR" "$CADDY_LOG_DIR"
       sudo cp "$SELF/caddy/form-studio.caddy" "$CADDY_SITE"
-      if ! grep -qE '^[[:space:]]*import[[:space:]]+Caddyfile\.d/\*\.caddy\b' "$CADDY_MAIN" 2>/dev/null; then
-        printf '\nimport Caddyfile.d/*.caddy\n' | sudo tee -a "$CADDY_MAIN" >/dev/null
-      fi
+      ensure_caddy_main
       if systemctl is-active --quiet caddy; then
         sudo systemctl reload caddy
       else

@@ -67,15 +67,16 @@ writable by `caddy`.
 **HTTP/3 at the edge (build 8, 2026-12-21).** Caddy advertised HTTP/3 with an `Alt-Svc` header (max-age 30 days);
 the iPad app cached it, and every QUIC connection then failed the trust check (`-1202`) while Safari passed, so the
 failures were not a trust-store problem. The edge now runs protocols `h1 h2` through a global `servers` block in the
-main `/etc/caddy/Caddyfile` (not the site file); `setup.sh`'s edge step must write it (a queued unit). An app that
-already cached h3 keeps failing until it is reinstalled or the 30-day `Alt-Svc` cache expires.
+main `/etc/caddy/Caddyfile` (not the site file); `setup.sh`'s edge step writes it idempotently at the top of
+`/etc/caddy/Caddyfile` before `import Caddyfile.d/*.caddy`. An app that already cached h3 keeps failing until it is
+reinstalled or the 30-day `Alt-Svc` cache expires.
 
 The exact `sudo` commands `setup.sh` runs for this step:
 
 - `sudo mkdir -p /etc/caddy/Caddyfile.d /var/lib/form-studio /var/log/caddy`
 - `sudo chown caddy:caddy /var/lib/form-studio /var/log/caddy`
 - `sudo cp packaging/pi/caddy/form-studio.caddy /etc/caddy/Caddyfile.d/form-studio.caddy`
-- `sudo tee -a /etc/caddy/Caddyfile` (only if `import Caddyfile.d/*.caddy` is missing)
+- `sudo tee /etc/caddy/Caddyfile` / `sudo tee -a /etc/caddy/Caddyfile` (idempotently ensures the global `servers { protocols h1 h2 }` block at the top and `import Caddyfile.d/*.caddy`)
 - `sudo systemctl reload caddy` (or `sudo systemctl start caddy` if inactive)
 - `sudo test -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`
 - `sudo openssl x509 -in /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt -outform DER -out /var/lib/form-studio/ca.cer`

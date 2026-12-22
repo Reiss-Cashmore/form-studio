@@ -1,7 +1,11 @@
 """The Pi packaging's policy switches, edge site and example settings (docs/plans/ipad/07-security-privacy.md §8,
 packaging/pi/). Files checked where they are written, not only where they are read."""
+import os
 import re
+import shutil
+import stat
 import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -12,6 +16,11 @@ UNIT = PI / "form-studio.service"
 SETUP = PI / "setup.sh"
 EXAMPLE = PI / "studio.toml.example"
 CADDY = PI / "caddy" / "form-studio.caddy"
+
+
+def _write_exe(path: Path, body: str) -> None:
+    path.write_text(body, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
 def _block(text: str, address: str) -> str:
@@ -53,6 +62,80 @@ class SetupScript(unittest.TestCase):
     def test_setup_script_passes_sh_syntax(self):
         r = subprocess.run(["sh", "-n", str(SETUP)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class SetupCaddyfile(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="form-setup-caddy-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+        self.bin_dir = self.tmp / "bin"
+        self.caddy_dir = self.tmp / "caddy"
+        self.ca_dir = self.tmp / "ca"
+        self.log_dir = self.tmp / "log"
+        self.ca_root = self.tmp / "root.crt"
+        self.bin_dir.mkdir()
+        self.caddy_dir.mkdir()
+        self.ca_root.write_text("dummy-root-crt\n", encoding="utf-8")
+
+        _write_exe(self.bin_dir / "uname", "#!/bin/sh\necho aarch64\n")
+        _write_exe(self.bin_dir / "sudo", '#!/bin/sh\nexec "$@"\n')
+        _write_exe(self.bin_dir / "chown", "#!/bin/sh\nexit 0\n")
+        _write_exe(self.bin_dir / "caddy", "#!/bin/sh\nexit 0\n")
+        _write_exe(
+            self.bin_dir / "openssl",
+            f'#!/bin/sh\ncp "{self.ca_root}" "{self.ca_dir / "ca.cer"}"\n',
+        )
+        _write_exe(self.bin_dir / "systemctl", "#!/bin/sh\nexit 0\n")
+
+        self.caddy_main = self.caddy_dir / "Caddyfile"
+        self.env = {
+            **os.environ,
+            "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '')}",
+            "FORM_CADDY_DIR": str(self.caddy_dir),
+            "FORM_CA_DIR": str(self.ca_dir),
+            "FORM_CA_ROOT": str(self.ca_root),
+            "FORM_CADDY_LOG_DIR": str(self.log_dir),
+        }
+
+    def _run_edge_only(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(SETUP), "--edge-only", "--yes"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def test_fresh_caddyfile_writes_global_servers_block_and_import(self):
+        self._run_edge_only()
+        text = self.caddy_main.read_text(encoding="utf-8")
+        self.assertIn("servers {", text)
+        self.assertIn("protocols h1 h2", text)
+        self.assertIn("import Caddyfile.d/*.caddy", text)
+        self.assertLess(text.index("servers {"), text.index("import Caddyfile.d/*.caddy"))
+
+    def test_existing_caddyfile_without_block_prepends_before_import(self):
+        self.caddy_main.write_text(
+            ":80 {\n\trespond \"ok\"\n}\nimport Caddyfile.d/*.caddy\n",
+            encoding="utf-8",
+        )
+        self._run_edge_only()
+        text = self.caddy_main.read_text(encoding="utf-8")
+        self.assertEqual(text.count("protocols h1 h2"), 1)
+        self.assertEqual(text.count("import Caddyfile.d/*.caddy"), 1)
+        self.assertLess(text.index("servers {"), text.index(":80 {"))
+        self.assertLess(text.index("servers {"), text.index("import Caddyfile.d/*.caddy"))
+
+    def test_idempotent_when_protocols_h1_h2_already_present(self):
+        self._run_edge_only()
+        first = self.caddy_main.read_text(encoding="utf-8")
+        self._run_edge_only()
+        second = self.caddy_main.read_text(encoding="utf-8")
+        self.assertEqual(first, second)
+        self.assertEqual(second.count("protocols h1 h2"), 1)
+        self.assertEqual(second.count("servers {"), 1)
+        self.assertEqual(second.count("import Caddyfile.d/*.caddy"), 1)
 
 
 class StudioExample(unittest.TestCase):
