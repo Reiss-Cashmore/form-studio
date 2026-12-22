@@ -4,6 +4,10 @@ Delivers: the Pi provisioned and kept (OS, packages, units, storage, logs, backu
 service, the agent's own environment on the Pi. Phase 0 exists in `packaging/pi/`; this module completes it.
 Depends on nothing. Unblocks every other module.
 
+After a power cycle: `packaging/pi/after-boot.sh --check` (or `--up`; `--up --sudo` for the system services) shows
+what came back and starts what can be started; `systemctl --user enable form-studio` is the one-time enable step
+that brings the engine back at boot.
+
 ## 1. Current state (as of `1a0ae20a`)
 
 - `packaging/pi/setup.sh` — apt packages (git, curl, build-essential, xvfb, prusa-slicer, OCP's system libraries),

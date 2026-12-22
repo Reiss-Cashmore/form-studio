@@ -120,6 +120,23 @@ packaging/pi/deploy.sh --rollback <ref>              # refused (exit 2) if cross
 must run before restarting. On smoke failure it prints the last 40 journal lines with any token redacted and never
 prints the bearer token or pairing link.
 
+### After a power cycle
+
+```sh
+packaging/pi/after-boot.sh --check        # one line per component; exit 0 when all are up, 1 otherwise (--json for JSON)
+packaging/pi/after-boot.sh --up           # enable/start form-studio (user unit), poll /healthz 30 s, print what needs sudo
+packaging/pi/after-boot.sh --up --sudo    # also run sudo systemctl start caddy avahi-daemon
+```
+
+It checks caddy, avahi-daemon and form-studio (active and enabled), `deploy.sh --status` (deployed sha and
+/healthz), the TLS `/healthz`, the CA root and the token file's mode (0600, never its content), resolution of
+`formstudio.local`, `caddy validate --config /etc/caddy/Caddyfile` and the global servers block with
+`protocols h1 h2`, the serving checkout (clean, on `pi-shell-spike`), the Ghostex processes (with a hint to open
+Ghostex on the desktop), and free space under `~/FORM` (default floor `FORM_MIN_FREE_MB=1024`). Failing lines
+print last. `--up` starts only what needs no sudo; the system services' `sudo systemctl start caddy avahi-daemon`
+runs only when `--sudo` is also given. `systemctl --user enable form-studio` is the one-time enable step so the
+engine comes back at boot (with Linger on); `--up` runs it when the unit is not enabled.
+
 ## 4. Measure
 
 The one number that shapes everything else:
