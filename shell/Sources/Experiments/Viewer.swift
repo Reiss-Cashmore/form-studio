@@ -796,16 +796,22 @@ struct PenPointerExperiment: Experiment {
                 continuation.resume(returning: result)
             }
 
+            weak var presentedController: UIViewController?
             let controller = PenPointerViewController(
                 experimentID: id,
                 question: question,
                 design: design,
                 onResult: { result in
-                    presenter.dismiss(animated: true) {
+                    if let presented = presentedController, presented.presentingViewController != nil {
+                        presented.dismiss(animated: true) {
+                            finish(result)
+                        }
+                    } else {
                         finish(result)
                     }
                 }
             )
+            presentedController = controller
             controller.modalPresentationStyle = .fullScreen
             presenter.present(controller, animated: true)
         }

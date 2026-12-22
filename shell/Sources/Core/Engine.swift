@@ -149,7 +149,7 @@ private final class MetricsCollector: NSObject, URLSessionTaskDelegate {
         if let val = dict[kSecTrustResultValue as String] {
             parts.append("value=\(val)")
         }
-        if let details = dict[kSecTrustResultDetails as String] as? [[String: Any]], !details.isEmpty {
+        if let details = dict["TrustResultDetails"] as? [[String: Any]], !details.isEmpty {
             let detailText = details.map { item in
                 item.keys.sorted().compactMap { k in
                     item[k].map { "\(k)=\($0)" }
@@ -185,6 +185,7 @@ private final class MetricsCollector: NSObject, URLSessionTaskDelegate {
             let subject = (SecCertificateCopySubjectSummary(cert) as String?) ?? "<unknown>"
             var serialErr: Unmanaged<CFError>?
             let serialData = SecCertificateCopySerialNumberData(cert, &serialErr) as Data?
+            serialErr?.release()
             let serialHex = serialData.map { $0.map { String(format: "%02x", $0) }.joined() } ?? "unknown"
             let derData = SecCertificateCopyData(cert) as Data
             let digest = SHA256.hash(data: derData)
