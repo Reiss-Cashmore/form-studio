@@ -467,7 +467,11 @@ struct KeychainExperiment: Experiment {
     private static let writtenAtKey = "probe.keychain.writtenAt"
 
     func run(engine: Engine?) async -> ExperimentResult {
+        let span = ProbeLog.shared.begin(id, "run")
+        var spanNote = "done"
+        defer { span.end(spanNote) }
         guard engine != nil else {
+            spanNote = "skipped: no engine"
             return ExperimentResult(
                 id: id,
                 question: question,

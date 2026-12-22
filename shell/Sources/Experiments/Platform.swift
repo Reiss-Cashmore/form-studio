@@ -211,7 +211,7 @@ final class PlatformFrameClock: NSObject {
 /// label in `propertyList` so the handler can tell which combination arrived.
 enum KeyCommandCatalog {
     static let inputs = ["k", "1"]
-    static let modifiers: [(label: String, flags: UIKeyCommand.ModifierFlags)] = [
+    static let modifiers: [(label: String, flags: UIKeyModifierFlags)] = [
         ("cmd", .command),
         ("opt", .alternate),
         ("ctrl", .control),
@@ -253,7 +253,6 @@ enum KeyCommandCatalog {
         if flags.contains(.control) { parts.append("ctrl") }
         if flags.contains(.alternate) { parts.append("opt") }
         if flags.contains(.command) { parts.append("cmd") }
-        if flags.contains(.function) { parts.append("fn") }
         if flags.contains(.numericPad) { parts.append("numpad") }
         return parts.isEmpty ? "none" : parts.joined(separator: "+")
     }
@@ -273,7 +272,7 @@ enum KeyCommandCatalog {
         case .keyboardReturnOrEnter: return "return"
         case .keyboardTab: return "tab"
         case .keyboardEscape: return "esc"
-        case .keyboardDeleteBackspace: return "delete"
+        case .keyboardDeleteOrBackspace: return "delete"
         default: return "hid\(usage.rawValue)"
         }
     }
@@ -289,7 +288,7 @@ final class KeyShortcutRecorder {
     struct Press {
         let uptime: Double
         let keyName: String
-        let keyCode: UInt16
+        let keyCode: Int
         let modifiers: String
         let characters: String?
         let handlerLatencyMs: Double?
@@ -414,21 +413,26 @@ struct KeyShortcutsExperiment: Experiment {
 
         let recorder = KeyShortcutRecorder()
         let controller = KeyCommandProbeViewController()
-        controller.onPress = { press, _ in
-            recorder.recordPress(press, textFieldFocused: controller.textField.isFirstResponder)
+        controller.onPress = { [weak controller] press, _ in
+            recorder.recordPress(press, textFieldFocused: controller?.textField.isFirstResponder ?? false)
         }
-        controller.onKeyCommand = { source, label in
-            recorder.recordCommand(label: label, source: source, textFieldFocused: controller.textField.isFirstResponder)
+        controller.onKeyCommand = { [weak controller] source, label in
+            recorder.recordCommand(label: label, source: source, textFieldFocused: controller?.textField.isFirstResponder ?? false)
         }
         recorder.clock.start(range: nil)
 
         let outcome: Outcome = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Outcome) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
                 recorder.clock.stop()
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
@@ -438,6 +442,7 @@ struct KeyShortcutsExperiment: Experiment {
                 onDone: { finish(.done) }
             )
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
 
@@ -643,8 +648,8 @@ final class SplitViewRecorder {
             "resize_event": .number(Double(resizeEvents)),
             "windows_in_scene": .number(Double(scene?.windows.count ?? 0)),
         ]
-        if let split.displayMode {
-            sceneSizes["split_display_mode"] = .string(split.displayMode)
+        if let displayMode = split.displayMode {
+            sceneSizes["split_display_mode"] = .string(displayMode)
         }
         if snapshots.count < 40 {
             snapshots.append(.object(sceneSizes))
@@ -663,7 +668,7 @@ final class SplitViewRecorder {
             return "detailOnly"
         case .automatic:
             return "automatic"
-        @unknown default:
+        default:
             return "unknown"
         }
     }
@@ -700,15 +705,21 @@ struct SplitViewExperiment: Experiment {
 
         let outcome: Outcome = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Outcome) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             let view = SplitViewProbeView(controller: controller, recorder: recorder, onDone: { finish(.done) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in
@@ -845,15 +856,21 @@ struct FilesInExperiment: Experiment {
 
         let outcome: Bool = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             let view = FilesInLandingView(inbox: inbox, onDone: { finish(true) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in
@@ -1031,19 +1048,36 @@ final class PasteboardLaunchCapture {
 
     private(set) var launchReading: Reading?
     private(set) var runReading: Reading?
+    private var launchTask: Task<Reading, Never>?
 
     func captureAtLaunch() {
-        guard launchReading == nil else { return }
-        launchReading = read(atLaunch: true)
+        guard launchReading == nil, launchTask == nil else { return }
+        launchTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return Reading(
+                    atLaunch: true, uptime: uptimeNow(), changeCount: 0,
+                    hasStrings: nil, hasStringsMs: nil, hasURLs: nil, hasURLsMs: nil,
+                    patterns: nil, patternsMs: nil, error: "deallocated"
+                )
+            }
+            let reading = await self.read(atLaunch: true)
+            self.launchReading = reading
+            return reading
+        }
     }
 
-    func captureAtRun() -> Reading {
-        let reading = read(atLaunch: false)
+    func awaitLaunchReading() async -> Reading? {
+        if let launchReading { return launchReading }
+        return await launchTask?.value
+    }
+
+    func captureAtRun() async -> Reading {
+        let reading = await read(atLaunch: false)
         runReading = reading
         return reading
     }
 
-    private func read(atLaunch: Bool) -> Reading {
+    private func read(atLaunch: Bool) async -> Reading {
         let pasteboard = UIPasteboard.general
         let changeCount = pasteboard.changeCount
         let t0 = uptimeNow()
@@ -1059,9 +1093,9 @@ final class PasteboardLaunchCapture {
         if #available(iOS 14, *) {
             let t2 = uptimeNow()
             do {
-                let found = try pasteboard.detectedPatterns(for: [.probableWebURL])
+                let found = try await pasteboard.detectedPatterns(for: [\UIPasteboard.DetectedValues.probableWebURL])
                 patternsMs = msSince(t2)
-                patterns = found.map { String(describing: $0) }.sorted()
+                patterns = found.contains(\.probableWebURL) ? ["probableWebURL"] : []
             } catch let caught {
                 patternsMs = msSince(t2)
                 readError = caught.localizedDescription
@@ -1149,26 +1183,32 @@ struct PasteboardExperiment: Experiment {
         let capture = PasteboardLaunchCapture.shared
         let reading: PasteboardLaunchCapture.Reading
         let readingSource: String
-        if let launch = capture.launchReading {
+        if let launch = await capture.awaitLaunchReading() {
             reading = launch
             readingSource = "launch"
         } else {
-            reading = capture.captureAtRun()
+            reading = await capture.captureAtRun()
             readingSource = "run (FormShellApp.init does not call PasteboardLaunchCapture.shared.captureAtLaunch() yet)"
         }
 
         let state = PasteboardProbeState()
         let outcome: Bool = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             let view = PasteboardProbeView(reading: reading, readingSource: readingSource, state: state, onDone: { finish(true) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in
@@ -1380,24 +1420,13 @@ struct NotificationsExperiment: Experiment {
         delegate.reset()
         center.delegate = delegate
 
-        var settings = try? await center.getNotificationSettings()
-        let statusBefore = settings?.authorizationStatus
+        var settings = await center.notificationSettings()
+        let statusBefore: UNAuthorizationStatus? = settings.authorizationStatus
         var prompted = false
         if statusBefore == .notDetermined {
             prompted = true
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-            settings = try? await center.getNotificationSettings()
-        }
-        guard let settings else {
-            return ExperimentResult(
-                id: id,
-                question: question,
-                status: .fail,
-                durationMs: Int(msSince(start)),
-                metrics: ["authorization_before": .string(Self.statusName(statusBefore))],
-                samples: [],
-                notes: "getNotificationSettings did not answer"
-            )
+            settings = await center.notificationSettings()
         }
 
         var metrics: [String: JSONValue] = [
@@ -1428,20 +1457,29 @@ struct NotificationsExperiment: Experiment {
 
         let outcome: Bool = await withCheckedContinuation { continuation in
             var resumed = false
+            var workTask: Task<Void, Never>?
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                workTask?.cancel()
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             state.onDone = { finish(true) }
             let host = UIHostingController(rootView: NotificationProbeView(state: state))
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
 
-            Task { @MainActor in
+            workTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled else { return }
 
                 // 1. The foreground post: delivered at once, shown as a banner because willPresent asks for it.
                 state.phase = "Posting the foreground notification"
@@ -1459,11 +1497,13 @@ struct NotificationsExperiment: Experiment {
                     record.foregroundAddError = error.localizedDescription
                 }
                 for _ in 0..<40 {
+                    guard !Task.isCancelled else { return }
                     if delegate.events(matching: foregroundID).contains(where: { $0.kind == "willPresent" }) {
                         break
                     }
                     try? await Task.sleep(nanoseconds: 250_000_000)
                 }
+                guard !Task.isCancelled else { return }
                 record.foregroundEvents = delegate.events(matching: foregroundID)
                 state.phase = record.foregroundEvents.first(where: { $0.kind == "willPresent" }) != nil
                     ? "Foreground banner shown (willPresent answered). Now the background one."
@@ -1491,16 +1531,19 @@ struct NotificationsExperiment: Experiment {
                 }
                 state.phase = "Leave the app now (swipe to Home). The notification arrives in 5 s: note the icon badge and the sound, then tap it."
                 for _ in 0..<360 {
+                    guard !Task.isCancelled else { return }
                     if delegate.events(matching: backgroundID).contains(where: { $0.kind == "didReceive" }) {
                         break
                     }
                     try? await Task.sleep(nanoseconds: 250_000_000)
                 }
+                guard !Task.isCancelled else { return }
                 record.backgroundEvents = delegate.events(matching: backgroundID)
                 state.phase = record.backgroundEvents.contains(where: { $0.kind == "didReceive" })
                     ? "Tapped: didReceive answered. Did the icon show a badge, did you hear the sound, did you see the banner? Then Done."
                     : "No didReceive in 90 s (was the notification tapped?). Answer the questions, then Done."
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled else { return }
                 finish(false)
             }
         }
@@ -1860,11 +1903,16 @@ struct PromotionExperiment: Experiment {
         let scrollClock = PlatformFrameClock()
         let scrollSummary: FrameClockSummary = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: () -> Void = {
                 guard !resumed else { return }
                 resumed = true
                 let summary = scrollClock.stop()
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: summary)
+                    }
+                } else {
                     continuation.resume(returning: summary)
                 }
             }
@@ -1874,6 +1922,7 @@ struct PromotionExperiment: Experiment {
                 onComplete: { finish() }
             )
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in
@@ -2024,16 +2073,22 @@ struct PencilSqueezeExperiment: Experiment {
 
         let outcome: Outcome = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Outcome) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
                 recorder.clock.stop()
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             let view = PencilProbeView(canvas: canvas, recorder: recorder, onDone: { finish(.done) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in
@@ -2173,17 +2228,23 @@ struct TextInputExperiment: Experiment {
 
         let outcome: Bool = await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { value in
                 guard !resumed else { return }
                 resumed = true
                 recorder.clock.stop()
                 field.resignFirstResponder()
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: value)
+                    }
+                } else {
                     continuation.resume(returning: value)
                 }
             }
             let view = TextInputProbeView(field: field, recorder: recorder, onDone: { finish(true) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .fullScreen
             presenter.present(host, animated: false)
             Task { @MainActor in

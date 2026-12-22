@@ -240,11 +240,12 @@ final class SplitViewProbeViewController: UIViewController {
 
     private static func displayModeName(_ mode: UISplitViewController.DisplayMode) -> String {
         switch mode {
-        case .unspecified: return "unspecified"
+        case .automatic: return "automatic"
         case .secondaryOnly: return "secondaryOnly"
         case .oneBesideSecondary: return "oneBesideSecondary"
-        case .oneAboveSecondary: return "oneAboveSecondary"
+        case .oneOverSecondary: return "oneOverSecondary"
         case .twoBesideSecondary: return "twoBesideSecondary"
+        case .twoOverSecondary: return "twoOverSecondary"
         case .twoDisplaceSecondary: return "twoDisplaceSecondary"
         @unknown default: return "unknown"
         }
@@ -577,7 +578,7 @@ final class PencilProbeCanvas: UIView, UIPencilInteractionDelegate {
         layer.cornerRadius = 12
         clipsToBounds = true
         isMultipleTouchEnabled = true
-        let interaction = UIPencilInteraction(view: self)
+        let interaction = UIPencilInteraction()
         interaction.delegate = self
         addInteraction(interaction)
     }
@@ -588,12 +589,28 @@ final class PencilProbeCanvas: UIView, UIPencilInteractionDelegate {
     }
 
     func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
-        onEvent?(Self.event(kind: "double-tap", via: "pencilInteractionDidTap", timestamp: nil, phase: nil, pose: nil, interaction: interaction))
+        onEvent?(PencilProbeEvent(
+            kind: "double-tap",
+            via: "pencilInteractionDidTap",
+            timestamp: nil,
+            phase: nil,
+            azimuth: nil,
+            altitude: nil,
+            zOffset: nil,
+            roll: nil,
+            rollSource: nil
+        ))
     }
 
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
-        onEvent?(Self.event(kind: "double-tap", via: "pencilInteraction(_:didReceiveTap:)", timestamp: nil, phase: nil, pose: tap.hoverPose, interaction: interaction))
+        onEvent?(Self.event(
+            kind: "double-tap",
+            via: "pencilInteraction(_:didReceiveTap:)",
+            timestamp: nil,
+            phase: nil,
+            pose: tap.hoverPose
+        ))
     }
 
     @available(iOS 17.5, *)
@@ -602,30 +619,31 @@ final class PencilProbeCanvas: UIView, UIPencilInteractionDelegate {
             kind: "squeeze",
             via: "pencilInteraction(_:didReceiveSqueeze:)",
             timestamp: squeeze.timestamp,
-            phase: String(describing: squeeze.phase),
-            pose: squeeze.hoverPose,
-            interaction: interaction
+            phase: Self.phaseName(squeeze.phase),
+            pose: squeeze.hoverPose
         ))
     }
 
+    @available(iOS 17.5, *)
+    private static func phaseName(_ phase: UIPencilInteraction.Phase) -> String {
+        switch phase {
+        case .began: return "began"
+        case .changed: return "changed"
+        case .ended: return "ended"
+        case .cancelled: return "cancelled"
+        @unknown default: return "unknown"
+        }
+    }
+
+    @available(iOS 17.5, *)
     private static func event(
         kind: String,
         via: String,
         timestamp: Double?,
         phase: String?,
-        pose: UIPencilHoverPose?,
-        interaction: UIPencilInteraction
+        pose: UIPencilHoverPose?
     ) -> PencilProbeEvent {
-        var roll: Double?
-        var rollSource: String?
-        if let poseRoll = rollIfReadable(pose) {
-            roll = poseRoll
-            rollSource = "UIPencilHoverPose"
-        } else if let interactionRoll = rollIfReadable(interaction) {
-            roll = interactionRoll
-            rollSource = "UIPencilInteraction"
-        }
-        return PencilProbeEvent(
+        PencilProbeEvent(
             kind: kind,
             via: via,
             timestamp: timestamp,
@@ -633,17 +651,9 @@ final class PencilProbeCanvas: UIView, UIPencilInteractionDelegate {
             azimuth: pose.map { Double($0.azimuthAngle) },
             altitude: pose.map { Double($0.altitudeAngle) },
             zOffset: pose.map { Double($0.zOffset) },
-            roll: roll,
-            rollSource: rollSource
+            roll: pose.map { Double($0.rollAngle) },
+            rollSource: pose == nil ? nil : "UIPencilHoverPose.rollAngle"
         )
-    }
-
-    /// `roll` is read only when the object answers the selector: its declaration could not be confirmed without a
-    /// compiler, so a missing selector is written as missing, never guessed.
-    private static func rollIfReadable(_ object: NSObject?) -> Double? {
-        guard let object, object.responds(to: Selector("roll")) else { return nil }
-        guard let value = object.value(forKey: "roll") else { return nil }
-        return (value as? NSNumber)?.doubleValue
     }
 }
 
@@ -849,7 +859,11 @@ struct TextInputProbeView: View {
             }
             .navigationTitle("Text Input")
             .onAppear {
-                recorder.onChange = { tick += 1 }
+                recorder.onChange = {
+                    DispatchQueue.main.async {
+                        tick += 1
+                    }
+                }
                 _ = field.becomeFirstResponder()
             }
         }

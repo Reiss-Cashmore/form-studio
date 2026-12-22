@@ -538,15 +538,21 @@ struct OutputsFlowExperiment: Experiment {
         }
         return await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { ok in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: ok)
+                    }
+                } else {
                     continuation.resume(returning: ok)
                 }
             }
             let view = OutputsShareProbeView(fileURL: fileURL, fileBytes: fileBytes, onComplete: finish)
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .formSheet
             host.isModalInPresentation = true
             presenter.present(host, animated: false)
@@ -593,6 +599,25 @@ struct UploadFlowExperiment: Experiment {
     let id = "upload"
     let question = "Pick a file with UIDocumentPickerViewController, upload via Core/Upload, and verify state"
     let needs: Set<ExperimentNeed> = [.engine, .design, .hand]
+
+    private final class ProgressBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var updates = 0
+        private var lastSent: Int64 = 0
+
+        func record(_ bytesSent: Int64) {
+            lock.lock()
+            updates += 1
+            lastSent = bytesSent
+            lock.unlock()
+        }
+
+        func snapshot() -> (updates: Int, lastSent: Int64) {
+            lock.lock()
+            defer { lock.unlock() }
+            return (updates, lastSent)
+        }
+    }
 
     private struct CreateConversationResponse: Decodable {
         let id: String
@@ -668,9 +693,7 @@ struct UploadFlowExperiment: Experiment {
                 body: convData
             )
 
-            let progressLock = NSLock()
-            var progressUpdates = 0
-            var lastBytesSent: Int64 = 0
+            let progressBox = ProgressBox()
 
             let uploader = EngineUploader(engine: engine)
             let uploadResult = try await uploader.attachToConversation(
@@ -678,10 +701,7 @@ struct UploadFlowExperiment: Experiment {
                 filename: filename,
                 data: fileData
             ) { progress in
-                progressLock.lock()
-                progressUpdates += 1
-                lastBytesSent = progress.bytesSent
-                progressLock.unlock()
+                progressBox.record(progress.bytesSent)
             }
 
             let seconds = Double(uploadResult.durationMs) / 1000.0
@@ -698,10 +718,7 @@ struct UploadFlowExperiment: Experiment {
                 projectReachable = (200..<300).contains(projRes.response.statusCode)
             }
 
-            progressLock.lock()
-            let callbacks = progressUpdates
-            let sentSeen = lastBytesSent
-            progressLock.unlock()
+            let (callbacks, sentSeen) = progressBox.snapshot()
 
             return ExperimentResult(
                 id: id,
@@ -1148,15 +1165,21 @@ struct ApproveReleaseFlowExperiment: Experiment {
         }
         return await withCheckedContinuation { continuation in
             var resumed = false
+            weak var presentedHost: UIViewController?
             let finish: (Bool) -> Void = { ok in
                 guard !resumed else { return }
                 resumed = true
-                presenter.dismiss(animated: false) {
+                if let host = presentedHost, host.presentingViewController != nil {
+                    host.dismiss(animated: false) {
+                        continuation.resume(returning: ok)
+                    }
+                } else {
                     continuation.resume(returning: ok)
                 }
             }
             let view = ApproveReleaseConfirmView(onConfirm: { finish(true) }, onCancel: { finish(false) })
             let host = UIHostingController(rootView: view)
+            presentedHost = host
             host.modalPresentationStyle = .formSheet
             host.isModalInPresentation = true
             presenter.present(host, animated: false)

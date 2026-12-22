@@ -63,7 +63,7 @@ targets:
           - CFBundleTypeName: STL model
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
-            LSItemContentTypes: [com.neurio.formstudio.stl]
+            LSItemContentTypes: [public.standard-tesselated-geometry-format, com.neurio.formstudio.stl]
           - CFBundleTypeName: 3MF model
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
@@ -72,7 +72,7 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.neurio.formstudio.gcode]
-        UTExportedTypeDeclarations:
+        UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.neurio.formstudio.step
             UTTypeDescription: STEP model
             UTTypeConformsTo: [public.data, public.item]
@@ -84,7 +84,7 @@ targets:
           - UTTypeIdentifier: com.neurio.formstudio.3mf
             UTTypeDescription: 3MF mesh
             UTTypeConformsTo: [public.data, public.composite-content]
-            UTTypeTagSpecification: { public.filename-extension: [3mf] }
+            UTTypeTagSpecification: { public.filename-extension: ["3mf"] }
           - UTTypeIdentifier: com.neurio.formstudio.gcode
             UTTypeDescription: G-code
             UTTypeConformsTo: [public.data, public.content]

@@ -56,6 +56,8 @@ final class ProbeRunner: ObservableObject {
             }
         }
 
+        report.diagnostics = ProbeLog.shared.diagnosticsSnapshot(tailLines: 200)
+
         if !onlyLogic, let engine {
             let postStart = Date()
             do {
