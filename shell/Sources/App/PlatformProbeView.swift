@@ -153,7 +153,7 @@ struct KeyCommandProbeView: View {
                         controller.focusResponder()
                     }
                 }
-                Text("Presses: \(recorder.presses.count), key commands: \(recorder.commands.count), SwiftUI shortcuts: \(recorder.shortcuts.count), text field focused: \(controller.textField.isFirstResponder) · #\(tick)")
+                Text(verbatim: "Presses: \(recorder.presses.count), key commands: \(recorder.commands.count), SwiftUI shortcuts: \(recorder.shortcuts.count), text field focused: \(controller.textField.isFirstResponder) · #\(tick)")
                     .font(.caption.monospaced())
                 Text(lastLine)
                     .font(.caption.monospaced())

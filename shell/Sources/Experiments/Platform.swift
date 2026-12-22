@@ -32,15 +32,15 @@ enum PlatformScene {
     }
 }
 
-func uptimeNow() -> Double {
+private func uptimeNow() -> Double {
     ProcessInfo.processInfo.systemUptime
 }
 
-func msSince(_ start: Double) -> Double {
+private func msSince(_ start: Double) -> Double {
     max(0, (uptimeNow() - start) * 1000)
 }
 
-func medianOf(_ values: [Double]) -> Double? {
+private func medianOf(_ values: [Double]) -> Double? {
     guard !values.isEmpty else { return nil }
     let sorted = values.sorted()
     let mid = sorted.count / 2
@@ -50,7 +50,7 @@ func medianOf(_ values: [Double]) -> Double? {
     return sorted[mid]
 }
 
-func percentile95(_ values: [Double]) -> Double? {
+private func percentile95(_ values: [Double]) -> Double? {
     guard !values.isEmpty else { return nil }
     let sorted = values.sorted()
     let idx = min(sorted.count - 1, Int(ceil(0.95 * Double(sorted.count))) - 1)
