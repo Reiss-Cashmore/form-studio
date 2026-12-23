@@ -10,10 +10,10 @@ experiments, §5 the units, §6 the rules, §7 the owner's part.
 |---|---|
 | Native or web | **Native SwiftUI app is the product.** `form/web` stays as the browser fallback (laptop over the tunnel). |
 | Build loop | **Xcode Cloud only** for now. Nobody who writes the Swift can run it. |
-| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** Viable by build 8: hover 59.91 events/s, coalesced sampling 120.2 callbacks/s (240.2 touches/s), software pipeline latency median 10.99 ms, no finger touch during the stroke; touch-to-photon missing (`RESULTS.md`). |
+| Apple Pencil | **Pen as the pointer only** for now: hover, tap-to-select, gizmo drag, squeeze = tool. **Experiments now, implementation in the last phase.** Viable by build 8 and confirmed on real designs in build 10 (`pen-pointer` 534 hover events, hover-to-highlight median 7.77 ms, pencil taps selecting features, 5 squeezes + 5 double-taps switching tools; `pencil-squeeze` 19 double-taps, 15 squeezes, pose/roll; `pen-palm` 1 finger touch cancelled); touch-to-photon missing (`RESULTS.md`). |
 | Approve from the iPad | **Yes.** A paired, authenticated client may approve, with every gate of `Studio.approve` holding (unit E2). |
 | Target | **iPad Pro 13″ M4, iPadOS 27.** |
-| Renderer | **SceneKit**, chosen by build 8 (D12): 115.38 render callbacks/s (11.96 ms first frame) on the real `bin` view and 109.27/119.56/119.33/s at 1M/2M/5M synthetic triangles, per-vertex shader field differs, hit-test and unproject work; RealityKit's scene updates ran at about half the display rate (58.32–59.99/s synthetic, 58.76/s real view), Metal is the floor and fallback (81.3/32.53/88.05 draw callbacks/s synthetic, 97.15/s real view), and WKWebView managed 24.73 `requestAnimationFrame` callbacks/s after disabling HTTP/3 at Caddy resolved the earlier `-1202` failures. |
+| Renderer | **SceneKit**, chosen by build 8 (D12) and confirmed in build 10: 119.74 render callbacks/s (12.91 ms first frame) on real `bin` and 119.26/119.51/119.70/s at 1M/2M/5M synthetic triangles, with `viewer`, `viewer-coupon`, `overlays`, `pick-real` (5/5 hits) and `camera` (6.93–7.51 ms) all passing; RealityKit stayed near 60/s (59.56–60.12/s), Metal held 114.98–120.15/s, and WKWebView reached 59.72 `requestAnimationFrame` callbacks/s (`RESULTS.md`). |
 
 What the Mac app is, in numbers, so "the same experience" has a size: 37,868 lines of QML in 287 components (Home,
 Workspace, Bench, the sketch editor on the part, the gizmo, print simulation, Release, eight Settings pages, Talk)
@@ -127,6 +127,15 @@ pass, 2 skipped, 1 fail): the renderer rows at 1M/2M/5M synthetic triangles and 
 (every QUIC connection failed the trust check while Safari passed), not an untrusted trust store; `long-job` failed
 because the client sent HTTP method `{}GET` (a swapped argument, fixed in build 9), and `background` (app not left
 within 60 s) and `keyboard` (hardware keyboard attached) were skipped — see `RESULTS.md`.
+
+Build 10 (2026-12-23, app `1.2.1 (10)`, commit `af4fe07`, 65 rows: 59 pass, 3 fail, 3 skipped) added and passed
+Diagnostics (5/5: `trust-store`, `tls-detail`, `h3`, `pair-detail`, `resolve`), Real-design Viewer & Pen (6/6:
+`viewer`, `viewer-coupon`, `overlays`, `pick-real`, `pen-pointer`, `camera`), Platform Proofs (7/9 pass:
+`key-shortcuts`, `split-view`, `files-in`, `notifications`, `relaunch`, `promotion`, `pencil-squeeze`; 2 skipped:
+`pasteboard`, `text-input`), Engine Flows (5/7 pass: `checks`, `outputs`, `run`, `revisions`, `approve-release`),
+plus `keyboard` (now pass) and `keychain` cross-launch persistence; the 3 failures were `long-job` (HTTP 501
+`{}GET`, while `run` passed without a body in 0.414 s), `talk` (turn 1 failed: Claude Code not signed in; turn 2
+done), and `upload` (HTTP 200 then Swift JSON decode error), and `background` remained skipped — see `RESULTS.md`.
 
 ## 5. The units (what the coordinator dispatches)
 

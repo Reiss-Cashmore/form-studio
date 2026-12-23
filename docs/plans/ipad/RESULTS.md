@@ -140,6 +140,70 @@ and measured numbers. Force ranges are present in the report, not missing. The p
 experiment rows; the 39th row, `post-probe`, passed with HTTP 201 when the report arrived (the app appends that row
 after posting, so it is not inside the stored JSON).
 
+## Build 10 (65-row complete run, 2026-12-23)
+
+App **1.2.1 (10)**, commit `af4fe07`, `device` iPad, model **iPad16,6** (iPad Pro 13-inch M4), **iPadOS 27.3**, screen
+**1600×1200 points at 2×, max 120 fps**. Evidence class: **measured on the device by the harness** and auto-posted to
+`~/FORM/probes/build-10/20261223T234621-911-dd05ad-iPad.json` (`/home/pi/FORM/probes/build-10/20261223T234621-911-dd05ad-iPad.json`).
+
+**Summary:** **65 rows — 59 pass, 3 fail, 3 skipped.** Zero TLS or network errors (`protocols_seen: ["h2"]`,
+`caddy_root_trusted: true`, `addresses_seen: ["local:192.168.105.26", "remote:192.168.105.125"]`).
+
+### Measured highlights (from `build-10`)
+
+- **Diagnostics (5/5 pass):**
+  - `trust-store` (78 ms): `challenge_trusted: true`, `caddy_root_in_chain: true`, `chain_count: 3`, `healthz_status: 200` (`sec_trust_copy_anchor_certificates_available: false`).
+  - `tls-detail` (408 ms): **5/5** engine requests succeeded (`attempts: 5`, `engine_success_count: 5`, HTTP 200 over `h2`, TLSv1.3 / 772).
+  - `h3` (102 ms): `used_h3: false`, `changed: false`, `protocols: ["h2", "h2"]`, `cached_alt_svc: null`.
+  - `pair-detail` (111 ms): `pair_status: 200`, `studio_status: 200`, `cookie_count: 1`, `form_session` cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `Max-Age=31536000`.
+  - `resolve` (5204 ms): `getaddrinfo_count: 2` (`192.168.105.125`, `fd64:c58c:188f:0:bf1f:2a49:2194:13f4`); port `8443` `ready` in **8 ms** (`192.168.105.125%en0:8443`), port `4173` `timeout` after **5201 ms** (`Timed out after 5s`).
+- **Real-design Viewer & Pen (6/6 pass):**
+  - `viewer` (5129 ms): `bin` — **8 features**, **7252 triangles**, 7090 vertices, 319688 B payload, decode 0.8 ms, first frame **10.98 ms**, **119.81** render callbacks/s (600 callbacks; 120.01 display-link/s), `phys_footprint` 337.74 → 466.05 MB (delta 128.31 MB).
+  - `viewer-coupon` (5119 ms): `coupon` — 3 features, 96 triangles, 150 vertices, 9353 B payload, decode 0.1 ms, first frame **11.27 ms**, **119.79** render callbacks/s (599 callbacks; 120.19 display-link/s), delta 1.81 MB.
+  - `overlays` (103 ms): synthetic `z_gradient` (`bounds_min_z: 0`, `bounds_max_z: 46`) and `per_feature` fields tested on `bin` (8 features, 7252 triangles, `differs: true`, `channel_delta: 510`); engine still serves no result fields yet.
+  - `pick-real` (76 ms): **5/5** hits on `bin`, **3** unique features hit (`dividers`, `cavity`, `label`).
+  - `pen-pointer` (37214 ms): **534** hover events (`z_offset` 0–0.99), hover-to-highlight **median 7.77 ms** (p95 7.97 ms, **max 8.5 ms**, 500 samples); 4 pencil taps selecting `body`, `dividers`, `feet` (`selected_feature: "feet"`); **5** squeezes and **5** double-taps (10 tool switches); orbit 11.22 s (1342 events); `prefers_pencil_only_drawing: false`.
+  - `camera` (541 ms): `bin` first frame — front **7.34 ms**, top **6.93 ms**, isometric **7.51 ms**.
+- **Engine Flows (5/7 pass, 2 fail):**
+  - `checks` (254 ms): `coupon` (12711 B, decode 0.65 ms, **8 checks**, `gate_ready: true`), `bin` (21706 B, decode 0.44 ms, **10 checks**, `gate_ready: false`).
+  - `outputs` (6038 ms): **11 files** downloaded (6 `coupon` + 5 `bin`) and `coupon_r01.stl` (4884 B) shared via `ShareLink` (`share_confirmed: true`).
+  - `run` (414 ms): `vase` (`job_id: f4634eeb53`), **0.414 s** (0.41 s), 1 poll, `states_seen: ["done"]`, `outputs` 5→5, `revision` 1→1.
+  - `revisions` (104 ms): `coupon` (215 B, decode 0.23 ms, `count: 1`, `head: 1`).
+  - `approve-release` (3806 ms): `coupon` HTTP **200** in **70 ms** (`r01-50fc6f`), `bin` HTTP **409** in **53 ms** (`Check failed: Thinnest wall (1.20 mm).`).
+  - (`talk` and `upload` failed; see below.)
+- **Platform Proofs (7/9 pass, 2 skipped):**
+  - `key-shortcuts` (81885 ms): **40** key commands fired (36 responder, 4 controller; `cmd+k` 11, `ctrl+k` 6, `opt+k` 8, `shift+k` 15), **26** SwiftUI shortcut fires (`cmd+j` 14, `cmd+opt+j` 12), **4** key commands while text field focused (47 presses while focused out of 127 total presses), `caps_lock_seen: true`, `gc_keyboard_attached: true`, `clock_mismatch_presses: 0`; software pipeline latency: press-to-key-command median **1.21 ms**, press-to-handler median **6.61 ms** (max 85.53 ms), press-to-next-frame median **4.90 ms**.
+  - `split-view` (9354 ms): **98** resize events, 40 observations, `uisplitviewcontroller_found: true`, `supports_multiple_scenes: false`, `compact_width_seen: false`, scene width 1600 pt.
+  - `files-in` (19390 ms): `coupon_r01.stl` (**4884 B**), `security_scope_started: true`, **99.37 MB/s** (`read_ms: 0.047`), UTI `public.standard-tesselated-geometry-format`, `read_ok: 1`, `read_errors: 0` (uploader hand-off not attempted: no `EngineUploader` on this branch).
+  - `notifications` (13982 ms): foreground banner measured (`foreground_post_to_willPresent_ms: 29.31 ms`, badge 1, sound `true`) and background tap measured (`background_post_to_delivered_ms: 5002.05 ms`, `background_delivered_to_didReceive_ms: 3557.30 ms`, total 8559.35 ms, `com.apple.UNNotificationDefaultActionIdentifier`).
+  - `relaunch` (26 ms): **500/500** values restored from store (`written_at: 2026-12-22T21:51:44Z`, `defaults_match_store: true`, `reports_loaded: 4`, `load_all_ms: 23.43 ms`).
+  - `promotion` (12381 ms): `maximum_frames_per_second: 120`, `low_power_mode: false`; idle **120.33/s** at 120 Hz (median 8.33 ms), 60.47/s at 60 Hz (median 16.67 ms), **30.34/s** at 30 Hz (median 33.33 ms); `scroll_120_callbacks_per_s: 57.86/s` (`scroll_120_held_at_120: false`, max 51.11 ms).
+  - `pencil-squeeze` (24791 ms): **19** double-taps (`duplicate_tap_callbacks: 0`), **15** squeezes (began/ended, `preferred_squeeze_actions: [rawValue: 5]`, `preferred_tap_action: rawValue: 1`), 144 events (140 with pose), altitude **0.909–1.006 rad**, azimuth **0.059–0.559 rad**, `roll_readable: true`, `callback_to_next_frame_median_ms: -0.15 ms`.
+  - (`pasteboard` and `text-input` skipped; see below.)
+- **Baseline updates (core 39-row suite re-run in build 10):**
+  - `keyboard` now **PASS** (1292 ms): animation **383.3 ms**, height **68.5 pt**, safe-area bottom 20 → 74 pt (delta **54 pt**, `scroll_bounce_delta_pt: 0`).
+  - `keychain` (7 ms): `persisted_from_previous_launch: true` (`previous_written_at: 2026-12-22T21:11:58Z`).
+  - `pen-palm` (5000 ms): `finger_touches_total: 1`, `finger_touches_cancelled: 1`, `finger_touches_during_pencil: 0`, duration 20.17 ms, major radius 83.39.
+  - `list-scroll` (5142 ms): **34.49/s** (168 display-link callbacks), **416** dropped frames, max 76.97 ms, p95 71.64 ms, delta −9.56 MB — remains slow.
+  - `collection-scroll` (5148 ms): **31.31/s** (156 display-link callbacks), **445** dropped frames, max 152.37 ms, p95 42.99 ms, delta +22.16 MB, `prefetched_items: 0` — remains slow.
+  - `render-scenekit-view` on real `bin` (5427 ms): **119.74** render callbacks/s (599 callbacks; 120.14 display-link/s), **12.91 ms** first frame (synthetic 1M/2M/5M: 119.26/119.51/119.70 callbacks/s).
+  - `render-metal-view` (5223 ms): 114.98 draw callbacks/s (575 draw, 574 GPU-completed), 0.04 ms first frame / 4.08 ms first GPU-completed (synthetic 1M/2M/5M: 120.15/120.15/119.97 callbacks/s).
+  - `render-realitykit-view` (5278 ms): 60.12 scene update callbacks/s (108.46 display-link/s).
+  - `render-web` (5583 ms): **59.72** `requestAnimationFrame` callbacks/s (299 callbacks, first frame 0 ms).
+  - `pen-hover`: 58.24/s (336 events); `pen-sampling`: 119.2/s (237.6 coalesced/s); `pen-latency`: median 12.38 ms, p95 15.01 ms, 1202 samples (`touch_to_photon_ms` still `null`); `markdown`: 161.72 ms combined; `layout`: 9 observations; `share`: 624693 B in 290 ms.
+
+### The 3 failures (`build-10`)
+
+- `long-job` (37 ms): HTTP **501** `Unsupported method ('{}GET')` — still present in build 10 (note `run` passed without a body in 0.414 s on `vase`).
+- `talk` (22718 ms): turn 1 failed (`Claude Code is not signed in, so it cannot answer.`, 0 chunks, 9808 ms); turn 2 passed (`done`, 1 chunk, 12909 ms, `ttfc_ms: 12182`).
+- `upload` (2953 ms): `POST /api/conversations/ba091f4c2fe7/attach?name=coupon_r01.stl` returned HTTP 200 (78 ms, 189 B) and `GET /api/conversations/ba091f4c2fe7` returned HTTP 200 (777 B), then Swift JSON decoding failed (`The data couldn’t be read because it isn’t in the correct format.`).
+
+### The 3 skipped rows (`build-10`)
+
+- `background` (63810 ms): `app did not enter background within 60s (needs hand)`.
+- `pasteboard` (9224 ms): `needs hand: the clipboard had no string at launch (copy the pairing link before launching Form Studio)` (`UIPasteboard.general.string is empty`).
+- `text-input` (6780 ms): `needs hand: no text was entered in 180 s (type with the on-screen keyboard, switch to Chinese Pinyin and to Emoji, then the hardware keyboard)`.
+
 ## E · Kernel performance on the Pi (measured 2026-12-21)
 
 Machine: Raspberry Pi 5 Model B Rev 1.0, 4 cores, 7.9 GB RAM, 476.9 GB NVMe (`nvme0n1`), kernel `6.18.65+rpt-rpi-2712`,
