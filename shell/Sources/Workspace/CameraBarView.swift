@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Floating/overlay camera & Apple Pencil pointer control bar (`Front`, `Top`, `Iso`, `Fit`, tool indicator,
-/// and hovered/selected feature pills).
+/// Floating/overlay camera & unified Apple Pencil tool bar (`Front`, `Top`, `Iso`, `Fit`,
+/// the 4 unified tools `Select`, `Orbit`, `Measure`, `Feature`, and Gizmo toggle).
 struct CameraBarView: View {
     @Binding var cameraTrigger: WorkspaceCameraTrigger
     @Binding var activeTool: PenPointerTool
     let hoveredFeature: String?
     @Binding var selectedFeature: String?
+    @Binding var isGizmoActive: Bool
+    var canShowGizmo: Bool = true
+    var onOpenPalette: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
@@ -39,15 +42,15 @@ struct CameraBarView: View {
                     Image(systemName: "hand.point.up.left")
                 }
                 .font(.caption.weight(.medium))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
                 .background(Color.orange.opacity(0.2), in: Capsule())
                 .overlay { Capsule().strokeBorder(Color.orange.opacity(0.5), lineWidth: 1) }
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.orange)
             }
 
             if let selectedFeature {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: "scope")
                     Text(verbatim: selectedFeature)
                         .lineLimit(1)
@@ -55,35 +58,70 @@ struct CameraBarView: View {
                         self.selectedFeature = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear selection")
                 }
                 .font(.caption.weight(.medium))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay { Capsule().strokeBorder(Color.blue.opacity(0.5), lineWidth: 1) }
             }
 
-            Button {
-                activeTool.toggle()
-            } label: {
-                Label(
-                    activeTool == .select ? "Select" : "Orbit",
-                    systemImage: activeTool == .select ? "pencil.tip" : "rotate.3d"
-                )
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
+            HStack(spacing: 4) {
+                ForEach(PenPointerTool.allCases) { tool in
+                    let isSelected = activeTool == tool
+                    Button {
+                        activeTool = tool
+                    } label: {
+                        Label(tool.label, systemImage: tool.systemImage)
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(
+                                isSelected ? Color.accentColor : Color.clear,
+                                in: Capsule()
+                            )
+                            .foregroundStyle(isSelected ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pen-tool-\(tool.rawValue)")
+                }
+                if let onOpenPalette {
+                    Button {
+                        onOpenPalette()
+                    } label: {
+                        Image(systemName: "circle.grid.2x2")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Tool palette")
+                    .accessibilityIdentifier("pen-tool-palette-button")
+                }
             }
-            .buttonStyle(.plain)
+            .padding(3)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
             .accessibilityIdentifier("pen-tool-pill")
+
+            Button {
+                isGizmoActive.toggle()
+            } label: {
+                Label("Gizmo", systemImage: "move.3d")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .tint(isGizmoActive ? Color.accentColor : Color.secondary.opacity(0.55))
+            .disabled(!canShowGizmo)
+            .accessibilityIdentifier("gizmo-toggle-button")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

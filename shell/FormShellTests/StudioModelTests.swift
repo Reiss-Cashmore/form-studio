@@ -268,4 +268,214 @@ final class StudioModelTests: XCTestCase {
         XCTAssertEqual(colors[1], SIMD4<Float>(0, 1, 0, 1))
         XCTAssertEqual(colors[2], SIMD4<Float>(0, 0, 1, 1))
     }
+
+    func testDecodeViewPickSingleBodyPayload() throws {
+        let json = """
+        {
+          "mesh": [
+            {
+              "feature": "body",
+              "positions": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAAAAAAIEEAAAAA",
+              "indices": "AAAAAAEAAAACAAAA",
+              "face_ids": "DAAAAA=="
+            }
+          ],
+          "edges": null,
+          "picking": {
+            "faces": {
+              "12": {
+                "id": 12,
+                "feature": "body",
+                "part": null,
+                "kind": "plane",
+                "center": [1.0, 2.0, 3.0],
+                "normal": [0.0, 0.0, 1.0],
+                "area": 42.5
+              }
+            },
+            "edges": [
+              {
+                "id": 0,
+                "feature": "body",
+                "part": null,
+                "p0": [0.0, 0.0, 0.0],
+                "p1": [10.0, 0.0, 0.0],
+                "mid": [5.0, 0.0, 0.0],
+                "kind": "line"
+              }
+            ]
+          }
+        }
+        """
+        let decoded = try DesignViewLoader.decode(
+            data: try XCTUnwrap(json.data(using: .utf8)),
+            projectID: "pick-block"
+        )
+        XCTAssertEqual(decoded.projectID, "pick-block")
+        XCTAssertEqual(decoded.features.count, 1)
+        XCTAssertEqual(decoded.features[0].feature, "body")
+        XCTAssertNil(decoded.features[0].part)
+        XCTAssertEqual(decoded.features[0].faceIDs, [12])
+
+        let picking = try XCTUnwrap(decoded.picking)
+        let face12 = try XCTUnwrap(picking.face(id: 12))
+        XCTAssertEqual(face12.kind, "plane")
+        XCTAssertEqual(face12.normal, PencilVec3(x: 0.0, y: 0.0, z: 1.0))
+        XCTAssertEqual(face12.area, 42.5)
+        XCTAssertEqual(picking.edges.count, 1)
+        XCTAssertEqual(picking.edges[0].mid, PencilVec3(x: 5.0, y: 0.0, z: 0.0))
+        XCTAssertNil(decoded.assembly)
+    }
+
+    func testDecodeViewPickAssemblyPayloadAndTexturedFallback() throws {
+        let json = """
+        {
+          "mesh": [
+            {
+              "feature": "body",
+              "part": "base",
+              "positions": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAAAAAAIEEAAAAA",
+              "indices": "AAAAAAEAAAACAAAA",
+              "face_ids": "BAAAAA=="
+            },
+            {
+              "feature": "body",
+              "part": "arm",
+              "positions": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAAAAAAIEEAAAAA",
+              "indices": "AAAAAAEAAAACAAAA"
+            }
+          ],
+          "picking": {
+            "faces": {
+              "4": {
+                "id": 4,
+                "feature": "body",
+                "part": "base",
+                "kind": "plane",
+                "center": [0.0, 0.0, 0.0],
+                "normal": [0.0, 0.0, 1.0],
+                "area": 50.0
+              },
+              "19": {
+                "id": 19,
+                "feature": "body",
+                "part": "arm",
+                "kind": "cylinder",
+                "center": [5.0, 5.0, 0.0],
+                "normal": [1.0, 0.0, 0.0],
+                "area": 25.0
+              }
+            },
+            "edges": [
+              {
+                "id": 2,
+                "feature": "body",
+                "part": "arm",
+                "p0": [1.0, 2.0, 3.0],
+                "p1": [1.0, 2.0, 3.0],
+                "mid": [2.0, 2.0, 3.0],
+                "kind": "circle"
+              }
+            ]
+          },
+          "assembly": {
+            "error": null,
+            "derived": false,
+            "anchor": "base",
+            "bbox": [[-10.0, -5.0, 0.0], [30.0, 20.0, 25.0]],
+            "parts": [
+              {
+                "id": "base",
+                "label": "Base",
+                "placement": {
+                  "t": [0.0, 0.0, 0.0],
+                  "q": [1.0, 0.0, 0.0, 0.0],
+                  "m": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+                },
+                "bbox": [[0.0, 0.0, 0.0], [10.0, 10.0, 5.0]],
+                "print_bbox": [[0.0, 0.0, 0.0], [10.0, 10.0, 5.0]],
+                "parent": "",
+                "joint": "",
+                "attach": ""
+              },
+              {
+                "id": "arm",
+                "label": "Arm",
+                "placement": {
+                  "t": [20.0, 5.0, 10.0],
+                  "q": [1.0, 0.0, 0.0, 0.0],
+                  "m": [[1.0, 0.0, 0.0, 20.0], [0.0, 1.0, 0.0, 5.0], [0.0, 0.0, 1.0, 10.0]]
+                },
+                "bbox": [[20.0, 5.0, 10.0], [30.0, 15.0, 15.0]],
+                "print_bbox": [[0.0, 0.0, 0.0], [10.0, 10.0, 5.0]],
+                "parent": "base",
+                "joint": "arm_hinge",
+                "attach": ""
+              }
+            ],
+            "joints": [
+              {
+                "id": "arm_hinge",
+                "label": "Arm Hinge",
+                "part": "arm",
+                "kind": "hinge",
+                "axis": [0.0, 0.0, 1.0],
+                "origin": [20.0, 5.0, 10.0],
+                "range": [-30.0, 90.0],
+                "range2": [0.0, 0.0],
+                "parent": "base",
+                "step": 0.0,
+                "moves": ["arm"]
+              }
+            ]
+          }
+        }
+        """
+        let decoded = try DesignViewLoader.decode(
+            data: try XCTUnwrap(json.data(using: .utf8)),
+            projectID: "two-parts"
+        )
+        XCTAssertEqual(decoded.features.count, 2)
+        XCTAssertEqual(decoded.features[0].part, "base")
+        XCTAssertEqual(decoded.features[0].faceIDs, [4])
+        XCTAssertEqual(decoded.features[1].part, "arm")
+        XCTAssertNil(decoded.features[1].faceIDs)
+
+        let picking = try XCTUnwrap(decoded.picking)
+        XCTAssertEqual(picking.faces.count, 2)
+        XCTAssertEqual(picking.face(id: 19)?.kind, "cylinder")
+        XCTAssertTrue(picking.edges[0].isClosed)
+
+        let assembly = try XCTUnwrap(decoded.assembly)
+        XCTAssertTrue(assembly.isValid)
+        XCTAssertEqual(assembly.parts.count, 2)
+        XCTAssertEqual(assembly.parts[1].centerPoint, SIMD3<Float>(25.0, 10.0, 12.5))
+        let movedOrigin = try XCTUnwrap(assembly.parts[1].placement?.transformPoint(PencilVec3(x: 0, y: 0, z: 0)))
+        XCTAssertEqual(movedOrigin, PencilVec3(x: 20.0, y: 5.0, z: 10.0))
+
+        let joint = try XCTUnwrap(assembly.joints.first)
+        let gizmoJoint = joint.toGizmoDescriptor()
+        XCTAssertEqual(gizmoJoint.kind, .hinge)
+        XCTAssertTrue(gizmoJoint.canDrag)
+        XCTAssertEqual(gizmoJoint.rangeMin, -30.0)
+        XCTAssertEqual(gizmoJoint.rangeMax, 90.0)
+        XCTAssertEqual(gizmoJoint.clamped(120.0), 90.0)
+        XCTAssertEqual(gizmoJoint.clamped(-45.0), -30.0)
+    }
+
+    func testPencilFaceIDDecoderStrictAndLenient() throws {
+        XCTAssertEqual(PencilFaceIDDecoder.decode("AAAAAAEAAAAMAAAA//8AAA=="), [0, 1, 12, 65535])
+        XCTAssertEqual(try PencilFaceIDDecoder.decodeStrict("AAAAAAEAAAAMAAAA//8AAA=="), [0, 1, 12, 65535])
+        XCTAssertNil(PencilFaceIDDecoder.decode(nil))
+        XCTAssertNil(PencilFaceIDDecoder.decode(""))
+        XCTAssertNil(PencilFaceIDDecoder.decode("not-base64!"))
+        XCTAssertNil(PencilFaceIDDecoder.decode("MTIzNDU="))
+
+        XCTAssertThrowsError(try PencilFaceIDDecoder.decodeStrict("not-base64!")) { error in
+            XCTAssertEqual(error as? PencilFaceIDDecodeError, .invalidBase64)
+        }
+        XCTAssertThrowsError(try PencilFaceIDDecoder.decodeStrict("MTIzNDU=")) { error in
+            XCTAssertEqual(error as? PencilFaceIDDecodeError, .invalidByteLength(5))
+        }
+    }
 }

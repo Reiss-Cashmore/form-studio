@@ -210,9 +210,9 @@ struct SketchPreviewView: View {
     }
 
     private var zoomGesture: some Gesture {
-        MagnificationGesture()
+        MagnifyGesture()
             .onChanged { value in
-                let next = baseZoom * value
+                let next = baseZoom * value.magnification
                 zoom = min(max(next, 0.25), 20)
             }
             .onEnded { _ in

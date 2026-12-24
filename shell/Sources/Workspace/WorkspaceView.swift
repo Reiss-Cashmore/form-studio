@@ -1,7 +1,17 @@
 import SwiftUI
 
+private struct QuickFeatureSheetItem: Identifiable {
+    let id = UUID()
+    let pick: PencilHitInfo
+}
+
+private struct SketchSheetItem: Identifiable {
+    let id: String
+}
+
 /// Top-level 3D Workspace view combining `ViewerContainerView`, `CameraBarView`,
-/// and a collapsible `FeatureTreeView` inspector panel.
+/// `FaceNormalHUD`, `QuickFeaturePopover`, `PencilToolPalettePresenter`,
+/// `GizmoHUD`, `MeasureHUD`, and a collapsible `FeatureTreeView` inspector panel.
 struct WorkspaceView: View {
     @ObservedObject var appState: AppState
     let projectID: String
@@ -11,9 +21,21 @@ struct WorkspaceView: View {
     @State private var selectedFeature: String?
     @State private var hoveredFeature: String?
     @State private var activeTool: PenPointerTool = .select
+    @State private var isGizmoActive = false
     @State private var showInspector = true
     @State private var selectedOverlayID: String?
     @State private var activeOverlayPayload: OverlayFieldPayload?
+
+    @StateObject private var pickerController = PencilPickerController()
+    @StateObject private var gizmoController = GizmoDragController()
+    @StateObject private var measureController = MeasureController()
+
+    @State private var quickFeatureItem: QuickFeatureSheetItem?
+    @State private var sketchSheetItem: SketchSheetItem?
+    @State private var draftPreviewData: Data?
+    @State private var draftPreviewSequence: Int = 0
+    @State private var squeezeState = PencilSqueezeState()
+    @State private var showManualToolPalette = false
 
     init(appState: AppState, project: ProjectSummary) {
         self.appState = appState
@@ -34,35 +56,33 @@ struct WorkspaceView: View {
                     ZStack {
                         ViewerContainerView(
                             design: designView,
+                            engine: appState.engine,
+                            projectID: projectID,
+                            currentHead: appState.selectedProjectDetail?.project?.head,
                             cameraTrigger: $cameraTrigger,
                             selectedFeature: $selectedFeature,
                             hoveredFeature: $hoveredFeature,
                             activeTool: $activeTool,
-                            overlayPayload: activeOverlayPayload
+                            isGizmoActive: $isGizmoActive,
+                            overlayPayload: activeOverlayPayload,
+                            pickerController: pickerController,
+                            gizmoController: gizmoController,
+                            measureController: measureController,
+                            draftPreviewData: draftPreviewData,
+                            draftPreviewSequence: draftPreviewSequence,
+                            onSqueezeStateChanged: { next in
+                                squeezeState = next
+                            },
+                            onFeaturePickForPopover: { pick in
+                                quickFeatureItem = QuickFeatureSheetItem(pick: pick)
+                            },
+                            onReload: {
+                                await appState.reloadSelectedProject()
+                            }
                         )
                         .ignoresSafeArea(edges: .bottom)
 
-                        VStack(spacing: 0) {
-                            OverlayPickerBar(
-                                appState: appState,
-                                projectID: projectID,
-                                selectedOverlayID: $selectedOverlayID
-                            ) { payload in
-                                activeOverlayPayload = payload
-                            }
-                            .padding(.horizontal)
-                            .padding(.top, 8)
-
-                            Spacer(minLength: 0)
-
-                            CameraBarView(
-                                cameraTrigger: $cameraTrigger,
-                                activeTool: $activeTool,
-                                hoveredFeature: hoveredFeature,
-                                selectedFeature: $selectedFeature
-                            )
-                            .padding()
-                        }
+                        viewportOverlays(designView: designView)
                     }
 
                     if showInspector {
@@ -112,12 +132,174 @@ struct WorkspaceView: View {
                 .accessibilityIdentifier("toggle-feature-inspector")
             }
         }
-        .onChange(of: projectID) { _, _ in
-            selectedFeature = nil
-            hoveredFeature = nil
-            selectedOverlayID = nil
-            activeOverlayPayload = nil
-            cameraTrigger = WorkspaceCameraTrigger(preset: .isometric, sequence: cameraTrigger.sequence + 1)
+        .sheet(item: $quickFeatureItem) { item in
+            let head = appState.selectedProjectDetail?.project?.head ?? 1
+            QuickFeaturePopover(
+                appState: appState,
+                pick: item.pick,
+                projectID: projectID,
+                expectHead: head,
+                onPreviewView: { data in
+                    draftPreviewData = data
+                    draftPreviewSequence += 1
+                },
+                onPreviewDiscarded: {
+                    draftPreviewData = nil
+                    draftPreviewSequence += 1
+                },
+                onCommitted: { _ in
+                    draftPreviewData = nil
+                    draftPreviewSequence += 1
+                    Task { await appState.reloadSelectedProject() }
+                },
+                onReload: {
+                    draftPreviewData = nil
+                    draftPreviewSequence += 1
+                    Task { await appState.reloadSelectedProject() }
+                },
+                onDismiss: {
+                    draftPreviewData = nil
+                    draftPreviewSequence += 1
+                }
+            )
+            .presentationDetents([.medium, .large])
         }
+        .sheet(item: $sketchSheetItem) { item in
+            NavigationStack {
+                SketchPreviewView(
+                    appState: appState,
+                    projectID: projectID,
+                    featureID: item.id
+                )
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { sketchSheetItem = nil }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onChange(of: projectID) { _, _ in
+            resetProjectState()
+        }
+    }
+
+    @ViewBuilder
+    private func viewportOverlays(designView: DecodedDesignView) -> some View {
+        let isAssembly = designView.assembly?.isValid == true
+        ZStack {
+            VStack(spacing: 8) {
+                OverlayPickerBar(
+                    appState: appState,
+                    projectID: projectID,
+                    selectedOverlayID: $selectedOverlayID
+                ) { payload in
+                    activeOverlayPayload = payload
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+
+                HStack(alignment: .top, spacing: 12) {
+                    if (pickerController.hovered != nil || pickerController.picked != nil),
+                       activeTool != .measure {
+                        FaceNormalHUD(
+                            pick: pickerController.picked,
+                            hovered: pickerController.hovered,
+                            isAssembly: isAssembly,
+                            onAddFeature: {
+                                if let pick = pickerController.picked {
+                                    quickFeatureItem = QuickFeatureSheetItem(pick: pick)
+                                }
+                            },
+                            onViewSketch: { fid in
+                                sketchSheetItem = SketchSheetItem(id: fid)
+                            },
+                            onClear: {
+                                pickerController.clearPick()
+                                selectedFeature = nil
+                            }
+                        )
+                    }
+
+                    Spacer(minLength: 0)
+
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if activeTool == .measure || !measureController.points.isEmpty {
+                            MeasureHUD(controller: measureController)
+                                .frame(maxWidth: 300)
+                        }
+
+                        if isGizmoActive && gizmoController.hasTarget {
+                            GizmoHUD(
+                                controller: gizmoController,
+                                engine: appState.engine,
+                                projectID: projectID,
+                                expectHead: appState.selectedProjectDetail?.project?.head,
+                                onCancel: {
+                                    isGizmoActive = false
+                                }
+                            )
+                        }
+                    }
+                }
+                .padding(.horizontal)
+
+                Spacer(minLength: 0)
+
+                CameraBarView(
+                    cameraTrigger: $cameraTrigger,
+                    activeTool: $activeTool,
+                    hoveredFeature: hoveredFeature,
+                    selectedFeature: $selectedFeature,
+                    isGizmoActive: $isGizmoActive,
+                    canShowGizmo: !appState.isSmokeMode,
+                    onOpenPalette: {
+                        showManualToolPalette.toggle()
+                    }
+                )
+                .padding()
+            }
+
+            if squeezeState.isVisible || showManualToolPalette {
+                GeometryReader { proxy in
+                    let defaultAnchor = CGPoint(x: proxy.size.width * 0.5, y: proxy.size.height * 0.5)
+                    PencilToolPalettePresenter(
+                        currentTool: PencilToolMode(penPointerTool: activeTool),
+                        anchor: squeezeState.anchor ?? defaultAnchor,
+                        isHeld: squeezeState.isHeld,
+                        hoverLocation: squeezeState.hoverLocation,
+                        onSelect: { mode in
+                            if let tool = mode.penPointerTool {
+                                activeTool = tool
+                            }
+                            squeezeState = PencilSqueezeState()
+                            showManualToolPalette = false
+                        },
+                        onCancel: {
+                            squeezeState = PencilSqueezeState()
+                            showManualToolPalette = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    private func resetProjectState() {
+        selectedFeature = nil
+        hoveredFeature = nil
+        isGizmoActive = false
+        selectedOverlayID = nil
+        activeOverlayPayload = nil
+        pickerController.clearPick()
+        measureController.clear()
+        gizmoController.clearTarget()
+        quickFeatureItem = nil
+        sketchSheetItem = nil
+        draftPreviewData = nil
+        draftPreviewSequence += 1
+        squeezeState = PencilSqueezeState()
+        showManualToolPalette = false
+        cameraTrigger = WorkspaceCameraTrigger(preset: .isometric, sequence: cameraTrigger.sequence + 1)
     }
 }

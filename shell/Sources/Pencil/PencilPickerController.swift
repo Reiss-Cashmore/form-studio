@@ -268,31 +268,32 @@ final class PencilPickerController: ObservableObject {
     }
 }
 
-// MARK: - Bridging to PenPointerTool (P8-I unifies the enum; this stays compile-safe as it grows)
+// MARK: - Bridging to PenPointerTool
 
 extension PencilToolMode {
-    /// The palette's mode for the pointer's current tool. Measure and Feature are not `PenPointerTool` cases before
-    /// P8-I lands them, so anything else reads as Select.
     init(penPointerTool: PenPointerTool) {
         switch penPointerTool {
         case .select:
             self = .select
         case .orbit:
             self = .orbit
-        default:
-            self = .select
+        case .measure:
+            self = .measure
+        case .feature:
+            self = .feature
         }
     }
 
-    /// The pointer tool for a Select or Orbit mode, or `nil` for Measure and Feature until P8-I adds those cases.
     var penPointerTool: PenPointerTool? {
         switch self {
         case .select:
             return .select
         case .orbit:
             return .orbit
-        case .measure, .feature:
-            return nil
+        case .measure:
+            return .measure
+        case .feature:
+            return .feature
         }
     }
 }
