@@ -177,7 +177,7 @@ struct GizmoHUD: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
-            .disabled(!controller.hasPendingChange || controller.isCommitting)
+            .disabled(!controller.hasPendingChange || controller.isCommitting || controller.isDragging)
         }
     }
 }

@@ -221,6 +221,7 @@ final class TransformGizmoNode: SCNNode {
     private static let baseAxisLength: CGFloat = 18.0
     private static let baseRingRadius: CGFloat = 15.0
     private static let gizmoRenderingOrder: Int = 100
+    private static let hitProxyNodeName: String = "gizmo.hitProxy"
 
     private var translateNodes: [GizmoAxis: SCNNode] = [:]
     private var rotateNodes: [GizmoAxis: SCNNode] = [:]
@@ -344,6 +345,7 @@ final class TransformGizmoNode: SCNNode {
         hitCylinder.materials = [hitMaterial]
 
         let hitNode = SCNNode(geometry: hitCylinder)
+        hitNode.name = Self.hitProxyNodeName
         hitNode.position = SCNVector3(0, Float((shaftLength + tipHeight) * 0.5), 0)
         hitNode.renderingOrder = Self.gizmoRenderingOrder
         container.addChildNode(hitNode)
@@ -382,6 +384,7 @@ final class TransformGizmoNode: SCNNode {
         hitTorus.materials = [hitMaterial]
 
         let hitNode = SCNNode(geometry: hitTorus)
+        hitNode.name = Self.hitProxyNodeName
         hitNode.renderingOrder = Self.gizmoRenderingOrder
         container.addChildNode(hitNode)
 
@@ -424,6 +427,7 @@ final class TransformGizmoNode: SCNNode {
         hitMat.writesToDepthBuffer = false
         hitCylinder.materials = [hitMat]
         let hitArrow = SCNNode(geometry: hitCylinder)
+        hitArrow.name = Self.hitProxyNodeName
         hitArrow.position = SCNVector3(0, Float((shaftLength + 3.8) * 0.5), 0)
         hitArrow.renderingOrder = Self.gizmoRenderingOrder
         arrowGroup.addChildNode(hitArrow)
@@ -443,6 +447,7 @@ final class TransformGizmoNode: SCNNode {
         hitTorus.ringSegmentCount = 36
         hitTorus.materials = [hitMat]
         let hitRing = SCNNode(geometry: hitTorus)
+        hitRing.name = Self.hitProxyNodeName
         hitRing.renderingOrder = Self.gizmoRenderingOrder
         ringGroup.addChildNode(hitRing)
 
@@ -465,7 +470,7 @@ final class TransformGizmoNode: SCNNode {
             let angle = acos(max(-1, min(1, dot)))
             node.simdOrientation = simd_quatf(angle: angle, axis: rotAxis)
         }
-        jointArrowNode?.isHidden = false
+        jointArrowNode?.isHidden = isAngular
         jointRingNode?.isHidden = !isAngular
     }
 
@@ -500,9 +505,10 @@ final class TransformGizmoNode: SCNNode {
         let emissionColor: UIColor = highlighted ? UIColor.white.withAlphaComponent(0.55) : baseColor.withAlphaComponent(0.25)
         for child in container.childNodes {
             for sub in [child] + child.childNodes {
-                guard let mat = sub.geometry?.firstMaterial,
-                      let currentDiffuse = mat.diffuse.contents as? UIColor,
-                      currentDiffuse != .clear else {
+                if sub.name == Self.hitProxyNodeName {
+                    continue
+                }
+                guard let mat = sub.geometry?.firstMaterial else {
                     continue
                 }
                 mat.diffuse.contents = displayColor

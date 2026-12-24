@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SceneKit
 import UIKit
 import simd
@@ -22,7 +23,7 @@ private struct GizmoPlaceBody: Encodable {
     let move: [Double]?
     let rotate: GizmoPlaceRotateBody?
     let joint: Double?
-    let expectHead: Int?
+    let expectHead: Int
 
     enum CodingKeys: String, CodingKey {
         case part
@@ -75,6 +76,7 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
     private(set) var pencilPanRecognizer: UIPanGestureRecognizer?
 
     var onCommitSuccess: ((GizmoPlaceResponse) -> Void)?
+    var onDragEnded: (() -> Void)?
 
     private weak var viewer: DesignViewer?
     private var targetNodes: [SCNNode] = []
@@ -150,6 +152,7 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
     }
 
     func detach() {
+        clearTarget()
         if let scnView = viewer?.scnView, let pencilPanRecognizer {
             scnView.removeGestureRecognizer(pencilPanRecognizer)
         }
@@ -178,6 +181,10 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
         targetNodes = nodes
         anchorWorldPosition = anchor
         self.joint = joint
+
+        if let viewer, gizmoNode.parent !== viewer.modelRootNode {
+            viewer.modelRootNode.addChildNode(gizmoNode)
+        }
 
         initialTransforms.removeAll(keepingCapacity: true)
         for node in nodes {
@@ -238,25 +245,29 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
 
     // MARK: - UIGestureRecognizerDelegate
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === pencilPanRecognizer, let viewer else {
-            return true
+    nonisolated func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        MainActor.assumeIsolated {
+            guard gestureRecognizer === pencilPanRecognizer, let viewer else {
+                return true
+            }
+            let point = gestureRecognizer.location(in: viewer.scnView)
+            return hitTestGizmo(at: point) != nil
         }
-        let point = gestureRecognizer.location(in: viewer.scnView)
-        return hitTestGizmo(at: point) != nil
     }
 
-    func gestureRecognizer(
+    nonisolated func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         // Allow finger orbit pan (.direct) to run simultaneously while Pencil drags a gizmo handle.
-        if let pan = otherGestureRecognizer as? UIPanGestureRecognizer,
-           pan !== pencilPanRecognizer {
-            let pencilRaw = NSNumber(value: UITouch.TouchType.pencil.rawValue)
-            return !pan.allowedTouchTypes.contains(pencilRaw)
+        MainActor.assumeIsolated {
+            if let pan = otherGestureRecognizer as? UIPanGestureRecognizer,
+               pan !== pencilPanRecognizer {
+                let pencilRaw = NSNumber(value: UITouch.TouchType.pencil.rawValue)
+                return !pan.allowedTouchTypes.contains(pencilRaw)
+            }
+            return false
         }
-        return false
     }
 
     // MARK: - Pencil Drag Handling
@@ -272,8 +283,15 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
         case .changed:
             guard isDragging, let activeHandle else { return }
             updateDrag(handle: activeHandle, at: location)
-        case .ended, .cancelled, .failed:
+        case .ended:
+            let wasDragging = isDragging
             endDrag()
+            if wasDragging, hasPendingChange {
+                onDragEnded?()
+            }
+        case .cancelled, .failed:
+            endDrag()
+            resetPreview()
         default:
             break
         }
@@ -496,7 +514,12 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
         guard hasPendingChange else {
             return true
         }
-        guard !isCommitting else {
+        guard !isCommitting, !isDragging else {
+            return false
+        }
+        guard let expectHead else {
+            isConflictError = false
+            errorMessage = "Current revision is unknown; reload the project."
             return false
         }
 
@@ -564,9 +587,15 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
             }
 
             let decoded = try JSONDecoder().decode(GizmoPlaceResponse.self, from: response.data)
+            let committedAnchor = committedAnchorPosition()
+            for node in targetNodes {
+                initialTransforms[ObjectIdentifier(node)] = node.simdTransform
+            }
+            anchorWorldPosition = committedAnchor
             translationDeltaMM = .zero
             rotationDeltaDeg = 0
             jointValue = 0
+            gizmoNode.simdPosition = (mode == .joint ? (joint?.origin ?? committedAnchor) : committedAnchor)
             ProbeLog.shared.log("gizmo", "POST /place committed head=\(decoded.head ?? -1)")
             onCommitSuccess?(decoded)
             return true
@@ -574,6 +603,26 @@ final class GizmoDragController: NSObject, ObservableObject, UIGestureRecognizer
             errorMessage = error.localizedDescription
             ProbeLog.shared.log("gizmo", "POST /place error: \(error.localizedDescription)")
             return false
+        }
+    }
+
+    private func committedAnchorPosition() -> SIMD3<Float> {
+        switch mode {
+        case .translate:
+            return anchorWorldPosition + translationDeltaMM
+        case .rotate:
+            return anchorWorldPosition
+        case .joint:
+            guard let joint else { return anchorWorldPosition }
+            let dm: simd_float4x4
+            if joint.kind.isAngular {
+                let rad = Float(jointValue * Double.pi / 180.0)
+                dm = makeRotationMatrix(axis: joint.axis, angleRad: rad, about: joint.origin)
+            } else {
+                dm = makeTranslationMatrix(joint.axis * Float(jointValue))
+            }
+            let p = simd_mul(dm, SIMD4<Float>(anchorWorldPosition, 1))
+            return SIMD3<Float>(p.x, p.y, p.z)
         }
     }
 
