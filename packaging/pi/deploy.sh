@@ -1,7 +1,7 @@
 #!/bin/sh
 # Deploy, inspect, or roll back Form Studio in the Raspberry Pi serving checkout.
 #
-#   packaging/pi/deploy.sh deploy <ref>
+#   packaging/pi/deploy.sh deploy <ref> [--local]
 #   packaging/pi/deploy.sh --status [--json]
 #   packaging/pi/deploy.sh --rollback <ref> [--force]
 set -eu
@@ -21,7 +21,7 @@ UNIT_NAME=${FORM_UNIT_NAME:-form-studio}
 usage() {
   cat <<'EOF'
 Usage:
-  packaging/pi/deploy.sh deploy <ref>
+  packaging/pi/deploy.sh deploy <ref> [--local]
   packaging/pi/deploy.sh --status [--json]
   packaging/pi/deploy.sh --rollback <ref> [--force]
 EOF
@@ -31,6 +31,7 @@ MODE=""
 REF=""
 JSON=0
 FORCE=0
+LOCAL=0
 
 if [ $# -eq 0 ]; then
   usage >&2
@@ -41,14 +42,25 @@ case "$1" in
   deploy)
     MODE=deploy
     shift
-    if [ $# -ne 1 ] || [ -z "${1:-}" ]; then
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --local) LOCAL=1 ;;
+        -*) echo "deploy.sh: unexpected option $1" >&2; exit 2 ;;
+        *)
+          if [ -z "$REF" ]; then
+            REF=$1
+          else
+            echo "deploy.sh: unexpected argument $1" >&2
+            exit 2
+          fi
+          ;;
+      esac
+      shift
+    done
+    if [ -z "$REF" ]; then
       echo "deploy.sh: deploy requires <ref>" >&2
       exit 2
     fi
-    case "$1" in
-      -*) echo "deploy.sh: unexpected option $1" >&2; exit 2 ;;
-    esac
-    REF=$1
     ;;
   --status)
     MODE=status
@@ -275,16 +287,275 @@ do_status() {
   printf 'version:  %s\n' "$version"
 }
 
+ref_commit() {
+  git rev-parse --verify --quiet "$1^{commit}" 2>/dev/null
+}
+
+local_tag_name() {
+  case "$1" in
+    refs/tags/*)
+      tag=${1#refs/tags/}
+      if git show-ref --verify --quiet "refs/tags/$tag"; then
+        printf '%s\n' "$tag"
+        return 0
+      fi
+      return 1
+      ;;
+    refs/*)
+      return 1
+      ;;
+    *)
+      if git show-ref --verify --quiet "refs/tags/$1"; then
+        printf '%s\n' "$1"
+        return 0
+      fi
+      return 1
+      ;;
+  esac
+}
+
+DEPLOY_TARGET=""
+DEPLOY_DETACH=0
+DEPLOY_SOURCE=""
+DEPLOY_FETCH_ERR=""
+
+resilient_fetch() {
+  # Fetch only the requested ref. git's fetch connectivity check walks --all, so an unrelated broken local
+  # ref makes it fail; hide refs whose object cannot be resolved for this one fetch invocation.
+  refs_out=$(git for-each-ref --format='%(objectname) %(refname)' 2>/dev/null || true)
+  (
+    hide_count=0
+    while IFS=' ' read -r oid refname; do
+      [ -n "${refname:-}" ] || continue
+      if ! git rev-parse --verify --quiet "$refname^{commit}" >/dev/null 2>&1; then
+        export "GIT_CONFIG_KEY_$hide_count=transfer.hideRefs"
+        export "GIT_CONFIG_VALUE_$hide_count=$refname"
+        hide_count=$((hide_count + 1))
+      fi
+    done <<EOF
+$refs_out
+EOF
+    if [ "$hide_count" -gt 0 ]; then
+      GIT_CONFIG_COUNT=$hide_count git fetch --no-tags origin "$@"
+    else
+      git fetch --no-tags origin "$@"
+    fi
+  )
+}
+
+fetch_branch_ref() {
+  branch=$1
+  refspec="refs/heads/$branch:refs/remotes/origin/$branch"
+  if fetch_out=$(resilient_fetch "$refspec" 2>&1); then
+    DEPLOY_TARGET="refs/remotes/origin/$branch"
+    DEPLOY_DETACH=0
+    DEPLOY_SOURCE=remote
+    DEPLOY_FETCH_ERR=""
+    return 0
+  fi
+  DEPLOY_FETCH_ERR=$fetch_out
+  return 1
+}
+
+fetch_tag_ref() {
+  tag=$1
+  refspec="+refs/tags/$tag:refs/tags/$tag"
+  if fetch_out=$(resilient_fetch "$refspec" 2>&1); then
+    DEPLOY_TARGET="refs/tags/$tag"
+    DEPLOY_DETACH=1
+    DEPLOY_SOURCE=remote
+    DEPLOY_FETCH_ERR=""
+    return 0
+  fi
+  DEPLOY_FETCH_ERR=$fetch_out
+  return 1
+}
+
+choose_branch_target() {
+  branch=$1
+  remote_ref="refs/remotes/origin/$branch"
+  if ! remote_sha=$(ref_commit "$remote_ref"); then
+    echo "deploy.sh: fetched origin/$branch but it is not a commit" >&2
+    exit 1
+  fi
+  local_sha=$(git rev-parse --verify --quiet "refs/heads/$branch^{commit}" 2>/dev/null || true)
+  if [ -n "$local_sha" ] && [ "$local_sha" != "$remote_sha" ]; then
+    if git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+      ahead=$(git rev-list --count "$remote_sha..$local_sha")
+      printf 'deploy.sh: local %s is ahead of remote origin/%s by %s commit(s) (local %s, remote %s); deploying local-only commit(s)\n' \
+        "$branch" "$branch" "$ahead" "$(git rev-parse --short "$local_sha")" "$(git rev-parse --short "$remote_sha")"
+      DEPLOY_TARGET="refs/heads/$branch"
+      DEPLOY_DETACH=0
+      DEPLOY_SOURCE=local
+      return 0
+    fi
+    if git merge-base --is-ancestor "$local_sha" "$remote_sha" 2>/dev/null; then
+      behind=$(git rev-list --count "$local_sha..$remote_sha")
+      printf 'deploy.sh: remote origin/%s is ahead of local %s by %s commit(s) (remote %s, local %s); deploying remote\n' \
+        "$branch" "$branch" "$behind" "$(git rev-parse --short "$remote_sha")" "$(git rev-parse --short "$local_sha")"
+    else
+      echo "deploy.sh: local $branch and origin/$branch have diverged; reconcile manually or use --rollback" >&2
+      exit 1
+    fi
+  fi
+  DEPLOY_TARGET=$remote_ref
+  DEPLOY_DETACH=0
+  DEPLOY_SOURCE=remote
+}
+
+use_local_ref() {
+  ref=$1
+  why=$2
+  if tag=$(local_tag_name "$ref"); then
+    DEPLOY_TARGET="refs/tags/$tag"
+    DEPLOY_DETACH=1
+  else
+    case "$ref" in
+      refs/heads/*)
+        DEPLOY_TARGET=$ref
+        ;;
+      *)
+        if git show-ref --verify --quiet "refs/heads/$ref"; then
+          DEPLOY_TARGET="refs/heads/$ref"
+        else
+          DEPLOY_TARGET=$ref
+        fi
+        ;;
+    esac
+    DEPLOY_DETACH=0
+  fi
+  if ! sha=$(ref_commit "$DEPLOY_TARGET"); then
+    echo "deploy.sh: local ref not found: $ref" >&2
+    exit 1
+  fi
+  DEPLOY_SOURCE=local
+  printf 'deploy.sh: deploying local ref %s at %s (%s)\n' "$ref" "$sha" "$why"
+}
+
+resolve_deploy_ref() {
+  DEPLOY_TARGET=""
+  DEPLOY_DETACH=0
+  DEPLOY_SOURCE=""
+  DEPLOY_FETCH_ERR=""
+
+  if [ "$LOCAL" = 1 ]; then
+    use_local_ref "$REF" "local mode, origin not contacted"
+    return 0
+  fi
+
+  case "$REF" in
+    origin/*)
+      branch=${REF#origin/}
+      if fetch_branch_ref "$branch"; then
+        DEPLOY_TARGET="refs/remotes/origin/$branch"
+        DEPLOY_DETACH=0
+        DEPLOY_SOURCE=remote
+        return 0
+      fi
+      echo "deploy.sh: failed to fetch origin/$branch from origin: $DEPLOY_FETCH_ERR" >&2
+      if git rev-parse --verify --quiet "refs/heads/$branch^{commit}" >/dev/null 2>&1; then
+        echo "deploy.sh: local branch $branch exists; use --local to deploy it without fetching" >&2
+      fi
+      exit 1
+      ;;
+    refs/remotes/origin/*)
+      branch=${REF#refs/remotes/origin/}
+      if fetch_branch_ref "$branch"; then
+        DEPLOY_TARGET="refs/remotes/origin/$branch"
+        DEPLOY_DETACH=0
+        DEPLOY_SOURCE=remote
+        return 0
+      fi
+      echo "deploy.sh: failed to fetch origin/$branch from origin: $DEPLOY_FETCH_ERR" >&2
+      exit 1
+      ;;
+    refs/heads/*)
+      branch=${REF#refs/heads/}
+      if fetch_branch_ref "$branch"; then
+        choose_branch_target "$branch"
+        return 0
+      fi
+      echo "deploy.sh: failed to fetch origin/$branch from origin: $DEPLOY_FETCH_ERR" >&2
+      exit 1
+      ;;
+    refs/tags/*)
+      tag=${REF#refs/tags/}
+      if fetch_tag_ref "$tag"; then
+        return 0
+      fi
+      if git show-ref --verify --quiet "refs/tags/$tag"; then
+        use_local_ref "refs/tags/$tag" "remote tag $tag not fetched ($DEPLOY_FETCH_ERR); using local tag"
+        return 0
+      fi
+      echo "deploy.sh: failed to fetch tag $tag from origin: $DEPLOY_FETCH_ERR" >&2
+      exit 1
+      ;;
+    *)
+      if tag=$(local_tag_name "$REF"); then
+        if fetch_tag_ref "$tag"; then
+          return 0
+        fi
+        if git show-ref --verify --quiet "refs/tags/$tag"; then
+          use_local_ref "refs/tags/$tag" "remote tag $tag not fetched; using local tag"
+          return 0
+        fi
+      fi
+      branch=$REF
+      if fetch_branch_ref "$branch"; then
+        choose_branch_target "$branch"
+        return 0
+      fi
+      branch_err=$DEPLOY_FETCH_ERR
+      if fetch_tag_ref "$branch"; then
+        return 0
+      fi
+      tag_err=$DEPLOY_FETCH_ERR
+      if ref_commit "$REF" >/dev/null 2>&1; then
+        use_local_ref "$REF" "origin has no branch or tag $REF; using local ref, origin not deployed"
+        return 0
+      fi
+      echo "deploy.sh: failed to fetch $REF from origin: branch: $branch_err; tag: $tag_err" >&2
+      exit 1
+      ;;
+  esac
+}
+
 do_deploy() {
   require_serving_checkout "pi-shell-spike"
   py=$(pick_python "$PWD")
 
-  git fetch origin
-  if git show-ref --verify --quiet "refs/tags/$REF"; then
-    git checkout --detach "$REF"
-  else
-    git merge --ff-only "$REF"
+  resolve_deploy_ref
+  if ! target_sha=$(ref_commit "$DEPLOY_TARGET"); then
+    echo "deploy.sh: resolved ref has no commit: $DEPLOY_TARGET" >&2
+    exit 1
   fi
+  printf 'deploy.sh: %s ref %s -> %s (%s)\n' "$DEPLOY_SOURCE" "$REF" "$target_sha" "$DEPLOY_TARGET"
+
+  if [ "$DEPLOY_DETACH" = 1 ]; then
+    git checkout --detach "$DEPLOY_TARGET"
+  else
+    head_sha=$(ref_commit HEAD)
+    if [ "$head_sha" != "$target_sha" ]; then
+      if git merge-base --is-ancestor "$target_sha" "$head_sha" 2>/dev/null; then
+        echo "deploy.sh: refusing $REF ($target_sha): current HEAD $head_sha is ahead of it; use --rollback to move back" >&2
+        exit 1
+      fi
+      if ! git merge-base --is-ancestor "$head_sha" "$target_sha" 2>/dev/null; then
+        echo "deploy.sh: current local branch and $REF ($target_sha) have diverged; reconcile manually or use --rollback" >&2
+        exit 1
+      fi
+    fi
+    git merge --ff-only "$DEPLOY_TARGET"
+  fi
+  if ! deployed_sha=$(ref_commit HEAD); then
+    echo "deploy.sh: cannot read HEAD after deploy" >&2
+    exit 1
+  fi
+  if [ "$deployed_sha" != "$target_sha" ]; then
+    echo "deploy.sh: HEAD $deployed_sha does not match $REF ($target_sha)" >&2
+    exit 1
+  fi
+  printf 'deploy.sh: deployed %s at %s\n' "$REF" "$deployed_sha"
 
   check_env_warnings "$PWD" "$py"
 
