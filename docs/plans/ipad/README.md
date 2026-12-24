@@ -73,7 +73,7 @@ own logic is interface and input (`12-native-client.md` §1).
 | 3 · Browser fallback (partly on the branch) | D | the laptop over the tunnel pairs, talks, uploads, downloads; `tests.test_web_client` green |
 | 4 · Probe builds | L §2–§4, E1, E4 | the harness app installs from TestFlight; "Run all" posts a report under `<data>/probes/`; every experiment has a status (build 10 completed 65 rows: 59 pass, 3 fail, 3 skipped; missing written as missing) |
 | 5 · Decide | L §4 | the renderer and the pen design are written from the numbers into `RESULTS.md` and this plan |
-| 6 · The app | L | the Mac app's features on the iPad in the chosen renderer; Make mode; pen as the pointer |
+| 6 · The app | L | the Mac app's features on the iPad in the chosen renderer; Make mode; pen as the pointer (Phase 1 vertical slice & parallel dispatch spec: `13-native-client-phase1.md`) |
 | 7 · Performance, slicing, deploy | E, F, H | `machine.json`; a coupon sliced on the Pi with its evidence; `deploy.sh` |
 | 8 · Pencil, implemented | L | the pen features the numbers justified, last |
 
