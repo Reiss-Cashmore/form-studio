@@ -33,24 +33,29 @@ Every interaction budget below is grounded in `docs/plans/ipad/RESULTS.md` (iPad
 `DesignViewer.hitTestFeature(at:)` already obtains `hit.faceIndex` (the triangle index within a feature node) and `hit.localCoordinates` / `hit.worldCoordinates`, but `/view` does not yet carry per-triangle OCCT face IDs, exact B-rep face normals/centers, or edge segment IDs/midpoints.
 
 ### Minimal Additive Contract (`form/view_picking.py`)
-Create `form/view_picking.py` (plain Python + NumPy, importable without OCCT; worker-safe) and wire it into `op_view` (`form/kernel.py`) and `GET /api/projects/<id>/view` (`form/server.py`) **additively** so existing `DesignViewPayload` decoders are unaffected:
+Create `form/view_picking.py` (import-safe without OCCT: pure Python/NumPy serialization & validation, with any OCCT helpers strictly inside worker-only functions—never import `OCP` or `build123d` at module top level in anything reachable by server/CLI/MCP). Wire it into `op_view` (`form/kernel.py`, inside the OCCT worker), `Studio.view` / `_view_cache_file` (`form/studio.py`), and `GET /api/projects/<id>/view` (`form/server.py`) **additively**:
+
+- **Strict `?pick=` gating & cache key**: `server.py` parses `?pick=` strictly (`"1"` or `"true"`, case-insensitive; all other values or omission mean `pick=False`). `Studio.view(..., pick=False)` threads `pick` into `_view_cache_file` so default `/view` and `?pick=1` never collide in the disk cache. Default `/view` (without `?pick=1`) is **completely unchanged** (no `face_ids`, no `picking`). Only `?pick=1` / `?pick=true` emits `face_ids` and `picking`.
 
 1. **Per-feature triangle-to-face map (`mesh[i].face_ids`)**:
    - `face_ids`: optional `base64_u32` array of length `triangleCount` (`len(indices) // 3`), mapping SceneKit `hit.faceIndex` directly to the OCCT face index `f["index"]` from `model["faces"]`.
-2. **Picking metadata (`picking`, included when `?pick=1` or cached in `op_view`)**:
-   - `picking.faces`: list of face records keyed/indexed by OCCT face `id`:
+   - **Assembly designs**: `asm.mesh` groups by `(feature, part)`, producing multiple mesh entries that can share a `feature` name. Build `face_ids` in the same loop for each mesh path where exact OCCT face mapping exists, and identify hits by `(meshIndex, part, feature)`.
+   - **Mesh-textured designs**: `meshtex` replaces `out["mesh"]` without a 1:1 OCCT face map; omit `face_ids` explicitly on those entries. Client fallback MUST handle `face_ids == nil` even when `picking` is present (falling back to triangle/vertex normal).
+2. **Picking metadata (`picking`, included only when `pick=True`)**:
+   - `picking.faces`: **JSON object keyed by string OCCT face id** (e.g. `"12": {...}`), because `model["faces"]` filters out unattributed faces so `f["index"]` can be sparse/non-contiguous. Never represent or index `picking.faces` as a dense array by raw OCCT id.
      ```json
-     {"id": 12, "feature": "body", "part": null, "normal": [0.0, 0.0, 1.0], "center": [21.0, 21.0, 46.0], "kind": "plane"}
+     {"12": {"id": 12, "feature": "body", "part": null, "normal": [0.0, 0.0, 1.0], "center": [21.0, 21.0, 46.0], "kind": "plane"}}
      ```
-     (Normal `(nx, ny, nz)` and center `(x, y, z)` are in design millimetres, matching `modelling.plan` and `stagetools.place`.)
-   - `picking.edges`: list of B-rep edge records for crisp edge snapping (`fillet`, `chamfer`, `measure`):
+     (`normal` and `center` are in design mm. `normal` is exact for `kind == "plane"` and representative at `center` for curved faces such as `cylinder`/`torus`/`bspline`; for non-planar faces the client computes the local hit-point normal from the hit triangle/vertex normals.)
+   - `picking.edges`: list of B-rep edge records in design mm (`id` is the 0-based B-rep edge index from `model["shape"].edges()`, distinct from face ids; closed curves such as circles have `p0 == p1`, making `mid` the primary snap point):
      ```json
      {"id": 4, "feature": "body", "part": null, "p0": [0.0, 0.0, 46.0], "p1": [42.0, 0.0, 46.0], "mid": [21.0, 0.0, 46.0], "kind": "line"}
      ```
+   - **Assembly payload (`view.assembly`)**: already returned by `op_view` for assemblies (`assembly.parts[]` with `id`, `placement` `{t, q, m}`, `bbox`, `print_bbox`; `assembly.joints[]` with `id`, `part`, `kind`, `axis`, `origin`, `range`, `range2`, `parent`, `step`, `moves`). Note `view.mesh` for assemblies is in **print-frame**, while moved part placements live in `view.assembly.parts[].placement`.
 3. **Existing Route Alignment (No New Mutation Endpoints Required)**:
-   - **Feature operations**: `POST /api/projects/<id>/model` (`form/modelling_api.py:72`) already accepts `kind` (`"fillet"`, `"chamfer"`, `"hole"`, `"pattern"`, `"shell"`), `picks: [{"at": [x, y, z]}]`, options (`radius`, `length`, `standard`, `size`, `style`, `depth`, etc.), `expect_head`, and `preview: true|false`.
-   - **Transform / joint drag**: `POST /api/projects/<id>/place` (`form/server.py:1294` -> `stagetools.place` / `stagetools.place_joint`) already accepts `part`, `move: [dx, dy, dz]`, `rotate: {axis, deg, about}`, `joint: float`, and `expect_head`. Note: `/place` always commits a revision (no server `preview` flag).
-   - **Sketch inspection**: `GET /api/projects/<id>/sketch?feature=<fid>` (`form/modelling_api.py:45` -> `modelling.get_sketch`) already returns `{project, head, feature, kind, sketch, solved, values, evidence}`.
+   - **Feature operations**: `POST /api/projects/<id>/model` (`form/modelling_api.py:72`) accepts `kind` (`"fillet"`, `"chamfer"`, `"hole"`, `"pattern"`, `"shell"`), `picks: [{"at": [x, y, z]}]`, options (`radius`, `length`, `standard`, `size`, `style`, `depth`, etc.), `expect_head`, and `preview: true|false`. Built-in / non-`FeatureDesign` recipes are refused with **409** by `_canonical`.
+   - **Transform / joint drag**: `POST /api/projects/<id>/place` (`form/server.py:1294` -> `stagetools.place` / `stagetools.place_joint`) accepts `part`, `move: [dx, dy, dz]`, `rotate: {axis, deg, about}`, `joint: float`, and `expect_head`. Note: `/place` always commits a revision (no server `preview` flag).
+   - **Sketch inspection**: `GET /api/projects/<id>/sketch?feature=<fid>` (`form/modelling_api.py:45` -> `modelling.get_sketch`) returns `{project, head, feature, kind, sketch, solved, values, evidence}`.
 
 ---
 
@@ -60,23 +65,25 @@ Owned directory: `shell/Sources/Pencil/`
 
 1. **Hover Highlight & Face Normal Readout (`FaceNormalHUD.swift`, `PencilPickerController.swift`)**:
    - `UIHoverGestureRecognizer` (60 Hz) hit-tests `DesignViewer.scnView`.
-   - Resolves `hit.faceIndex` -> `face_ids[hit.faceIndex]` -> `picking.faces[id]` (or falls back to triangle normal if `picking` is absent).
-   - Highlights the hovered feature/face and displays a compact floating HUD pill: feature name, OCCT face/edge ID, coordinates `(x, y, z)` mm, and unit normal `(nx, ny, nz)`.
+   - Resolves `(hit.meshIndex, hit.faceIndex)` -> `features[hit.meshIndex].faceIDs?[hit.faceIndex]` -> `picking.faces["\(id)"]`. When `face_ids` is absent (e.g. mesh-textured design) or `kind != "plane"`, computes the local hit normal from the hit triangle/vertex normals.
+   - Highlights the hovered feature/part/face and displays a compact floating HUD pill: feature (and `part` if assembly), OCCT face/edge ID, coordinates `(x, y, z)` mm, and unit normal `(nx, ny, nz)`.
 2. **Tap-to-Pick Face / Edge Coordinates (`PencilPickerController.swift`)**:
-   - `UITapGestureRecognizer` with `allowedTouchTypes = [.pencil]`.
-   - When the active tool is `Select` or `Feature`:
+   - Driven via `PenPointer`'s unified `.pencil` tap dispatch (no duplicate `UITapGestureRecognizer` competing with `PenPointer` or `MeasureController`).
+   - When the active `PenPointerTool` is `.select` or `.feature`:
      - If tap hits within a screen-space snap threshold (e.g. 12 pt) of a `picking.edges` segment, snaps to the nearest B-rep edge `mid` `[x, y, z]` and highlights the edge.
      - Otherwise picks the face hit point `(x, y, z)` and face normal `(nx, ny, nz)`.
 3. **Quick Feature Popover (`QuickFeaturePopover.swift`)**:
-   - Triggered on face/edge pick when `Feature` tool is active (or via a compact action pill on selection).
+   - Triggered on face/edge pick when `PenPointerTool` is `.feature` (or via a compact action pill on selection).
    - Supports **Fillet** (`radius` mm), **Chamfer** (`length` mm), and **Hole** (`standard`/`size`/`style`/`depth` mm) using `POST /api/projects/<id>/model`:
-     - **Preview**: sends `{"kind": ..., "picks": [{"at": [x, y, z]}], ..., "preview": true}` and loads the returned `preview.mesh` draft into `DesignViewer` without saving a revision.
-     - **Commit**: sends the same payload with `"preview": false, "expect_head": currentHead`, updates `head` and triggers pipeline refresh.
-     - **Cancel**: discards the draft and restores the head `/view` mesh.
+     - **Preview**: sends `{"kind": ..., "picks": [{"at": [x, y, z]}], ..., "preview": true}`. Inspects `preview.ok`:
+       - If `preview.ok == true`, loads `preview.view.mesh` and `preview.view.edges` into `DesignViewer` without saving a revision.
+       - If `preview.ok == false` (or `preview.view` is absent), surfaces `preview.refused` and `preview.next` in `QuickFeaturePopover` and keeps the head view.
+     - **Commit**: sends the same payload with `"preview": false, "expect_head": currentHead`, updates `head` and calls `AppState.reloadSelectedProject()`.
+     - **Cancel / Errors**: discards the draft and restores the head `/view` mesh; surfaces **409** cleanly (built-in / non-`FeatureDesign` recipe or stale `expect_head`).
 4. **Pencil Pro Squeeze Radial Tool Palette (`RadialToolPalette.swift`)**:
-   - Wrapped in `@available(iOS 17.5, *)` via `UIPencilInteraction(_:didReceiveSqueeze:)` (`phase == .began` / `.changed` / `.ended`), anchored near the hover location (or screen center if hover is absent).
-   - Four radial segments: **`Select`**, **`Orbit`**, **`Measure`**, **`Feature`**.
-   - Double-tap (`UIPencilInteraction(_:didReceiveTap:)` on iOS 17.5+, and `pencilInteractionDidTap(_:)` on iOS 17.0–17.4) cycles `Select` <-> `Orbit` (or last two used tools).
+   - Wrapped in `@available(iOS 17.5, *)` via `PenPointer`'s `UIPencilInteraction(_:didReceiveSqueeze:)` (`phase == .began` / `.changed` / `.ended`), anchored near the hover location (or screen center if hover is absent).
+   - Four radial segments bound to the unified `PenPointerTool` enum: **`.select`**, **`.orbit`**, **`.measure`**, **`.feature`**.
+   - Double-tap (`UIPencilInteraction(_:didReceiveTap:)` on iOS 17.5+, and `pencilInteractionDidTap(_:)` on iOS 17.0–17.4) cycles `.select` <-> `.orbit` (or last two used tools).
 
 ---
 
@@ -85,20 +92,21 @@ Owned directory: `shell/Sources/Pencil/`
 Owned directory: `shell/Sources/Gizmo/`
 
 1. **SceneKit Gizmo Overlay (`TransformGizmoNode.swift`)**:
-   - Renders a lightweight `SCNNode` gizmo anchored at the selected assembly part's origin (or body center for single-body designs):
+   - Renders a lightweight `SCNNode` gizmo anchored at the selected assembly part's origin (from `view.assembly.parts[].placement` + `DesignHitResult.part`, or body center for single-body designs):
      - **Translate**: X (red), Y (green), Z (blue) axis arrows.
      - **Rotate**: X, Y, Z orthogonal arc rings.
-     - **Joint**: when the selected part has a joint declaration in `view.assembly`, renders a dedicated joint handle (linear arrow for `slide`/`slider`, arc for `hinge`/`cylindrical`) clamped to the joint's travel range.
+     - **Joint**: when the selected part has a literal `hinge`, `slide`/`slider`, or `cylindrical` joint in `view.assembly.joints[]`, renders a dedicated joint handle (linear arrow for `slide`/`slider`, arc for `hinge`/`cylindrical`) clamped to `joint.range`. (`ball` joints and non-literal joint expressions are not draggable; show a read-only badge.)
    - Uses `renderingOrder` / `readsFromDepthBuffer = false` on handles so the gizmo stays pickable inside or behind geometry.
 2. **Simultaneous Pencil Drag & Finger Orbit (`GizmoDragController.swift`)**:
    - Pencil `UIPanGestureRecognizer` (`allowedTouchTypes = [.pencil]`) hits gizmo handles and projects screen-space drag deltas onto the active axis/plane/arc in design millimetres or degrees.
+   - **Gesture arbitration**: when `GizmoDragController` begins a drag on a gizmo handle, `PenPointer`'s `.pencil` orbit pan MUST yield (via `shouldRequireFailureOf` / `gestureRecognizerShouldBegin` in `PenPointer`, or `PenPointer` routing `.pencil` pan to orbit only when `currentTool == .orbit` and no gizmo handle is hit).
    - Finger `UIPanGestureRecognizer` (`allowedTouchTypes = [.direct]`) remains bound to `DesignViewer.orbitBy(deltaX:deltaY:)` so the user can orbit with one hand while dragging with the Pencil.
 3. **Live 120 fps Preview -> `expect_head` Commit (`GizmoHUD.swift`)**:
-   - Because `POST /api/projects/<id>/place` always commits a revision (no server `preview` mode), drag updates the target `SCNNode` transform locally at 120 fps and displays live delta readout (`+dx, +dy, +dz mm` or `+deg°`) in `GizmoHUD`.
+   - Because `POST /api/projects/<id>/place` always commits a revision (no server `preview` mode), drag updates the target part/node transform locally at 120 fps and displays live delta readout (`+dx, +dy, +dz mm` or `+deg°`) in `GizmoHUD`.
    - On drag end (or Apply tap), sends `POST /api/projects/<id>/place` with `expect_head`:
      - Body/part move/rotate: `{"part": partID, "move": [dx, dy, dz], "rotate": {"axis": [...], "deg": deg, "about": [...]}, "expect_head": head}`.
-     - Joint drag: `{"part": partID, "joint": value, "expect_head": head}`.
-   - Reloads `/view` on `200`; surfaces `409` cleanly if the design is a built-in recipe (non-editable source) or if `expect_head` is stale.
+     - Joint drag: `{"part": partID, "joint": value, "expect_head": head}` where `value` is an **absolute pose value** (not a delta). Skip/clamp commit if `abs(value) < 1e-9` (server refuses zero-delta joint calls), and note that on commit the server rewrites part placement and shifts `joint.range` by `-value` so the part rests at `0` on reload.
+   - Calls `AppState.reloadSelectedProject()` on `200` (re-reading `view.assembly.parts[].placement` and shifted `view.assembly.joints[].range`); surfaces **409** (built-in recipe or stale `expect_head`) and all other non-2xx errors (e.g. joint expression/range/zero errors) cleanly.
 
 ---
 
@@ -107,15 +115,15 @@ Owned directory: `shell/Sources/Gizmo/`
 Owned directory: `shell/Sources/Measure/`
 
 1. **Two-Point Face / Vertex Measurement HUD (`MeasureController.swift`, `MeasureHUD.swift`)**:
-   - Active when the radial palette tool is `Measure`.
-   - Pencil taps pick point A and point B on the mesh (snapping to `picking.edges` endpoints/midpoints or `picking.faces` hit points).
+   - Active when the unified `PenPointerTool` is `.measure`; receives `.pencil` taps routed from `PenPointer` (no competing tap recognizer).
+   - Picks point A and point B on the mesh (snapping to `picking.edges` endpoints/midpoints or `picking.faces` hit points, with triangle-normal fallback when `face_ids` is absent).
    - Draws a SceneKit line + endpoint spheres between A and B and computes:
      - Euclidean distance `d` (mm), axis deltas `ΔX, ΔY, ΔZ` (mm), and angle `θ` (degrees) between face normals when both picks hit faces.
    - **Provenance Rule (`AGENTS.md` rules 3 & 5)**: Every readout in `MeasureHUD` MUST be badged **`computed`** (from the B-rep/view mesh). Never label CAD viewport measurements as `measured` (which is reserved strictly for physical measurements reported by the user).
 2. **Read-Only 2D Sketch Viewer (`SketchPreviewView.swift`)**:
-   - Invoked from `FeatureTreeView` or `FaceNormalHUD` when the selected feature is a sketch-based feature (`extrude`, `cut`, `revolve`, `groove`).
-   - Fetches `GET /api/projects/<id>/sketch?feature=<fid>` (`form/modelling_api.py:45`).
-   - Renders the 2D `sketch` entities (lines, arcs, circles) and `solved` dimensions/constraints in a SwiftUI `Canvas` with pan/zoom, displaying parameter bindings (`values`) and the server's `evidence` tag (`solved by form.sketch2d`). Read-only in Phase 8 (no `POST /sketch` editing).
+   - Entry point: `FeatureTreeView.swift` (P8-I) adds a "View Sketch" action on sketch-based features (`extrude`, `cut`, `revolve`, `groove`), and `FaceNormalHUD.swift` (P8-A) optionally offers a "Sketch" button when hovering/selecting a sketch-based feature; both present `SketchPreviewView(projectID:featureID:engine:)`.
+   - Fetches `GET /api/projects/<id>/sketch?feature=<fid>` (`form/modelling_api.py:45`), returning `{project, head, feature, kind, sketch, solved, values, evidence}` (`evidence == "solved by form.sketch2d"`).
+   - Decodes `sketch.entities` (canonical `{"k": "line"|"circle"|"arc", "p": [...], ...}` with optional `r`/`construction`), `sketch.constraints` (geometric constraints), `solved` (`{ok, points, edges, dof, fully_constrained, dims, closed, loops, polygons?, open?, solve_ms}` where `solved.dims` holds dimensional constraints), and `values` (keys prefixed `<fid>_`) in a SwiftUI `Canvas` with pan/zoom. Read-only in Phase 8 (no `POST /sketch` editing).
 
 ---
 
@@ -123,18 +131,18 @@ Owned directory: `shell/Sources/Measure/`
 
 | Unit | Scope | Owned Files (Disjoint) | Shared Dependencies Read (Do Not Edit) |
 |---|---|---|---|
-| **P8-BE** | Backend `/view` picking metadata | `form/view_picking.py`<br>`form/kernel.py` (minimal `op_view` hook)<br>`form/server.py` (minimal `/view?pick=` query pass-through)<br>`tests/test_view_picking.py` | `form/modelling_api.py`, `form/stagetools.py` |
-| **P8-A** | Pencil pointer, face/edge picker, quick features, radial palette | `shell/Sources/Pencil/PencilPickerController.swift`<br>`shell/Sources/Pencil/FaceNormalHUD.swift`<br>`shell/Sources/Pencil/QuickFeaturePopover.swift`<br>`shell/Sources/Pencil/RadialToolPalette.swift` | `Rendering/DesignViewer.swift`, `Core/Engine.swift` |
-| **P8-B** | 3D transform gizmo & joint drag | `shell/Sources/Gizmo/TransformGizmoNode.swift`<br>`shell/Sources/Gizmo/GizmoDragController.swift`<br>`shell/Sources/Gizmo/GizmoHUD.swift` | `Rendering/DesignViewer.swift`, `Core/Engine.swift` |
-| **P8-C** | Two-point measurement HUD & read-only sketch viewer | `shell/Sources/Measure/MeasureController.swift`<br>`shell/Sources/Measure/MeasureHUD.swift`<br>`shell/Sources/Measure/SketchPreviewView.swift` | `Rendering/DesignViewer.swift`, `Core/Engine.swift` |
-| **P8-I** | Integration & Xcode Cloud push | `shell/Sources/Workspace/ViewerContainerView.swift`<br>`shell/Sources/Workspace/WorkspaceView.swift`<br>`shell/Sources/Rendering/DesignViewer.swift` (if `face_ids` decode is added)<br>`shell/project.yml` (if needed) | Integrates P8-BE, P8-A, P8-B, P8-C; runs pre-push checks |
+| **P8-BE** | Backend `/view?pick=1` picking metadata & cache key | `form/view_picking.py`<br>`form/kernel.py` (minimal `op_view` OCCT extraction hook)<br>`form/studio.py` (`Studio.view(..., pick=False)` + `_view_cache_file` key)<br>`form/server.py` (strict `/view?pick=1\|true` pass-through)<br>`tests/test_view_picking.py` | `form/modelling_api.py`, `form/stagetools.py` |
+| **P8-A** | Pencil pointer HUD, face/edge picker, quick features, radial palette | `shell/Sources/Pencil/PencilPickerController.swift`<br>`shell/Sources/Pencil/FaceNormalHUD.swift`<br>`shell/Sources/Pencil/QuickFeaturePopover.swift`<br>`shell/Sources/Pencil/RadialToolPalette.swift` | `Rendering/DesignViewer.swift`, `Pen/PenPointer.swift`, `Core/Engine.swift` |
+| **P8-B** | 3D transform gizmo & joint drag | `shell/Sources/Gizmo/TransformGizmoNode.swift`<br>`shell/Sources/Gizmo/GizmoDragController.swift`<br>`shell/Sources/Gizmo/GizmoHUD.swift` | `Rendering/DesignViewer.swift`, `Pen/PenPointer.swift`, `Core/Engine.swift` |
+| **P8-C** | Two-point measurement HUD & read-only sketch viewer | `shell/Sources/Measure/MeasureController.swift`<br>`shell/Sources/Measure/MeasureHUD.swift`<br>`shell/Sources/Measure/SketchPreviewView.swift` | `Rendering/DesignViewer.swift`, `Pen/PenPointer.swift`, `Core/Engine.swift` |
+| **P8-I** | Integration, gesture arbitration, assembly/picking decode & reload wiring | `shell/Sources/Rendering/DesignViewer.swift` (`?pick=1`, `faceIDs`, `picking`, `assembly` decode + part placement transforms + `part`/`meshIndex` on `DesignHitResult`)<br>`shell/Sources/Pen/PenPointer.swift` (unified `PenPointerTool` `.select/.orbit/.measure/.feature`, pencil-vs-finger & gizmo arbitration)<br>`shell/Sources/App/AppState.swift` (`reloadSelectedProject()`)<br>`shell/Sources/Workspace/ViewerContainerView.swift` (injects `engine`, `projectID`, `currentHead`, `onReload`)<br>`shell/Sources/Workspace/WorkspaceView.swift`<br>`shell/Sources/Workspace/CameraBarView.swift`<br>`shell/Sources/Workspace/FeatureTreeView.swift` (`SketchPreviewView` entry point)<br>`shell/project.yml` (if needed) | Integrates P8-BE, P8-A, P8-B, P8-C; runs pre-push checks |
 
 ---
 
 ## 7. Verification Checklist
 
-- [ ] **Backend (`P8-BE`)**: `GET /api/projects/<id>/view?pick=1` returns `face_ids` per feature mesh and `picking.{faces, edges}`; existing `/view` callers without `face_ids` decode cleanly; `tests.test_view_picking` passes.
-- [ ] **Phase 8A (`P8-A`)**: Pencil hover updates `FaceNormalHUD` at ~60 Hz; tap picks exact `(x, y, z)` and `(nx, ny, nz)`; Fillet/Chamfer/Hole popover previews via `POST /model` (`preview: true`) and commits with `expect_head`; Pencil Pro squeeze opens `RadialToolPalette` under `@available(iOS 17.5, *)`.
-- [ ] **Phase 8B (`P8-B`)**: Gizmo drag moves/rotates parts or joints at 120 fps while finger pan simultaneously orbits; drag end commits via `POST /place` with `expect_head`.
-- [ ] **Phase 8C (`P8-C`)**: Two-point measurement displays mm/deg badged `computed` (never `measured`); `SketchPreviewView` renders `GET /sketch?feature=<fid>` read-only.
-- [ ] **Repo Checks**: `/home/pi/form-studio/.venv/bin/python -m unittest tests.test_shell_project tests.test_neutral_names` passes with zero `http://` literals or ATS exceptions in `shell/Sources/`.
+- [ ] **Backend (`P8-BE`)**: `GET /api/projects/<id>/view?pick=1` returns `face_ids` (on B-rep/assembly meshes; omitted on mesh-textured designs) and `picking.{faces, edges}` with `picking.faces` keyed by string OCCT face id; default `/view` (without `?pick=1`) is unchanged and uses a separate `_view_cache_file` key; `tests.test_view_picking` passes (single-body, assembly, and textured/mesh designs; no OCCT import in server test process).
+- [ ] **Phase 8A (`P8-A`)**: Pencil hover updates `FaceNormalHUD` at ~60 Hz; tap picks exact `(x, y, z)` and `(nx, ny, nz)` (or local hit normal on curved/textured faces); Fillet/Chamfer/Hole popover previews via `POST /model` (`preview: true`), checks `preview.ok`, renders `preview.view.mesh`/`edges` or surfaces `preview.refused`/`preview.next`, commits with `expect_head`, and surfaces 409 on built-in recipes; Pencil Pro squeeze opens `RadialToolPalette` under `@available(iOS 17.5, *)`.
+- [ ] **Phase 8B (`P8-B`)**: Gizmo drag moves/rotates parts or literal `hinge`/`slide`/`cylindrical` joints at 120 fps while finger pan simultaneously orbits (and `PenPointer` yields); drag end commits via `POST /place` with `expect_head` (clamping/skipping `abs(joint) < 1e-9`) and reloads `view.assembly` placements/ranges.
+- [ ] **Phase 8C (`P8-C`)**: Two-point measurement displays mm/deg badged `computed` (never `measured`); `SketchPreviewView` renders `GET /sketch?feature=<fid>` (`sketch.entities`, `sketch.constraints`, `solved.dims`, `values`, `evidence`) read-only from `FeatureTreeView` / `FaceNormalHUD`.
+- [ ] **Integration (`P8-I`) & Repo Checks**: `DesignViewer` decodes `face_ids`, `picking`, and `assembly` placements; `PenPointerTool` arbitrates all 4 tools without duplicate recognizers; `/home/pi/form-studio/.venv/bin/python -m unittest tests.test_shell_project tests.test_neutral_names` passes with zero `http://` literals or ATS exceptions in `shell/Sources/`.
