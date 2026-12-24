@@ -185,7 +185,7 @@ struct PencilFeatureRequest: Encodable, Equatable, Sendable {
             case .tapped:
                 request.size = parameters.holeSize.isEmpty ? "M3" : parameters.holeSize
             case .iso286:
-                request.nominal = parameters.holeNominal ?? 3.0
+                request.nominal = parameters.holeNominal
                 request.fit = parameters.holeISOFit.isEmpty ? "H7" : parameters.holeISOFit
             }
             request.style = parameters.holeStyle.rawValue
@@ -557,7 +557,7 @@ final class PencilQuickFeatureModel: ObservableObject {
             lastPreviewWasOK = true
             if let viewData = Self.viewObject(from: raw) {
                 showingDraft = true
-                onPreviewView?(viewData)
+                onPreviewView(viewData)
                 ProbeLog.shared.log(
                     "pencil-feature",
                     "Preview \(kind.rawValue) ok: \(decoded.summary ?? "") (\(viewData.count) B view)"
@@ -665,7 +665,7 @@ final class PencilQuickFeatureModel: ObservableObject {
         guard showingDraft else { return }
         showingDraft = false
         lastPreviewWasOK = false
-        onPreviewDiscarded?()
+        onPreviewDiscarded()
     }
 
     // MARK: - Reading the engine's words
@@ -681,7 +681,7 @@ final class PencilQuickFeatureModel: ObservableObject {
     }
 
     nonisolated static func errorBody(from data: Data) -> PencilFeatureErrorEnvelope.Body? {
-        try? JSONDecoder().decode(PencilFeatureErrorEnvelope.self, from: data)?.error
+        (try? JSONDecoder().decode(PencilFeatureErrorEnvelope.self, from: data))?.error
     }
 
     nonisolated static func errorMessage(from data: Data) -> String? {
@@ -753,6 +753,7 @@ struct QuickFeaturePopover: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: PencilQuickFeatureModel
 
+    @MainActor
     init(
         appState: AppState,
         pick: PencilHitInfo,
@@ -844,12 +845,12 @@ struct QuickFeaturePopover: View {
                 Text(verbatim: pick.targetLabel)
             }
             LabeledContent("Point") {
-                Text(verbatim: "(\(Self.coordinate(pick.worldPoint))) mm")
+                Text(verbatim: "\(Self.coordinate(pick.worldPoint)) mm")
                     .font(.caption.monospacedDigit())
             }
             if let normal = pick.normal {
                 LabeledContent("Normal") {
-                    Text(verbatim: "(\(Self.normal(normal)))")
+                    Text(verbatim: "\(Self.normal(normal))")
                         .font(.caption.monospacedDigit())
                 }
             }

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import simd
 import UIKit
@@ -149,24 +150,34 @@ final class PencilPickerController: ObservableObject {
 
     /// The closest projected B-rep edge to a tap within `snapThresholdPoints`, if any. `project` maps a design point to
     /// the viewport's coordinate space (the integrator's `scnView.projectPoint`), returning `nil` for a point behind the
-    /// camera. A straight edge snaps to the nearest point along it; a curve snaps to whichever of its start, end and
-    /// mid points is nearest (those are the only points the payload vouches for).
+    /// camera. Each point is projected on its own, so an edge with one end behind the camera still snaps on the points
+    /// that are in front. A straight edge with both ends visible snaps to the nearest point along it; otherwise it snaps
+    /// like a curve, to whichever of its start, end and mid points is nearest (the only points the payload vouches for).
     func nearestEdge(to point: CGPoint, project: (PencilVec3) -> CGPoint?) -> EdgeSnap? {
         guard let edges = picking?.edges, !edges.isEmpty else { return nil }
         var best: EdgeSnap?
+        func offer(_ edge: PencilPickedEdge, at world: PencilVec3, screen: CGPoint) {
+            let distance = hypot(point.x - screen.x, point.y - screen.y)
+            guard distance <= snapThresholdPoints, distance < (best?.distance ?? .greatestFiniteMagnitude) else { return }
+            best = EdgeSnap(edge: edge, point: world, distance: distance)
+        }
         for edge in edges {
-            guard let p0s = project(edge.p0), let p1s = project(edge.p1), let mids = project(edge.mid) else { continue }
-            if edge.isLine {
-                let (t, distance) = Self.distanceToSegment(point, p0s, p1s)
+            // Mid first: a closed curve's p0 == p1, so mid is the point that is surely on it.
+            let samples: [PencilVec3] = edge.isLine ? [edge.p0, edge.p1] : [edge.mid, edge.p0, edge.p1]
+            let projected: [(world: PencilVec3, screen: CGPoint)] = samples.compactMap { world in
+                project(world).map { (world: world, screen: $0) }
+            }
+            guard !projected.isEmpty else { continue }
+            if edge.isLine, projected.count == 2 {
+                let a = projected[0]
+                let b = projected[1]
+                let (t, distance) = Self.distanceToSegment(point, a.screen, b.screen)
                 if distance <= snapThresholdPoints, distance < (best?.distance ?? .greatestFiniteMagnitude) {
-                    best = EdgeSnap(edge: edge, point: PencilVec3.lerp(edge.p0, edge.p1, t: Double(t)), distance: distance)
+                    best = EdgeSnap(edge: edge, point: PencilVec3.lerp(a.world, b.world, t: Double(t)), distance: distance)
                 }
             } else {
-                for (screen, world) in [(mids, edge.mid), (p0s, edge.p0), (p1s, edge.p1)] {
-                    let distance = hypot(point.x - screen.x, point.y - screen.y)
-                    if distance <= snapThresholdPoints, distance < (best?.distance ?? .greatestFiniteMagnitude) {
-                        best = EdgeSnap(edge: edge, point: world, distance: distance)
-                    }
+                for sample in projected {
+                    offer(edge, at: sample.world, screen: sample.screen)
                 }
             }
         }

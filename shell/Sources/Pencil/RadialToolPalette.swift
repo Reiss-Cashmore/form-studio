@@ -155,7 +155,7 @@ struct PencilRadialToolPalette: View {
                 sector
                     .fill(isHighlighted ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08))
                 sector
-                    .strokeBorder(isCurrent ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isCurrent ? 2.5 : 1)
+                    .stroke(isCurrent ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isCurrent ? 2.5 : 1)
                 let icon = PencilRadialPaletteLayout.iconPoint(index: index, count: tools.count, center: center, outer: outer)
                 VStack(spacing: 2) {
                     Image(systemName: tool.systemImage)
@@ -196,10 +196,8 @@ struct PencilRadialToolPalette: View {
 
     @ViewBuilder
     private func caption(center: CGPoint, outer: CGFloat, size: CGSize, highlighted: Int?) -> some View {
-        var prompt = isHeld ? "Release to pick a tool" : "Tap a tool, or outside to close"
-        if let highlighted {
-            prompt = "\(tools[highlighted].label): \(tools[highlighted].hint)"
-        }
+        let prompt = highlighted.map { "\(tools[$0].label): \(tools[$0].hint)" }
+            ?? (isHeld ? "Release to pick a tool" : "Tap a tool, or outside to close")
         VStack(spacing: 2) {
             Text(verbatim: prompt)
                 .font(.caption.weight(.medium))

@@ -92,13 +92,13 @@ struct FaceNormalHUD: View {
     private func readout(_ info: PencilHitInfo) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: "(\(PencilHUDFormat.coordinate(info.worldPoint))) mm")
+                Text(verbatim: "\(PencilHUDFormat.coordinate(info.worldPoint)) mm")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Color.primary)
                 evidenceBadge
             }
             if let normal = info.normal {
-                Text(verbatim: "n (\(PencilHUDFormat.normal(normal)))")
+                Text(verbatim: "n \(PencilHUDFormat.normal(normal))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Color.secondary)
                 if let source = PencilHUDFormat.normalSource(info.normalSource) {
