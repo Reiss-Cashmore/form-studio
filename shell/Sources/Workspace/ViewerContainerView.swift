@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import SceneKit
 
 /// Named camera trigger supported by `CameraBarView` and `ViewerContainerView`.
 enum WorkspaceCameraPreset: String, CaseIterable, Identifiable, Sendable {

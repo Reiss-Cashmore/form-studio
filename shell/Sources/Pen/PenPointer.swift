@@ -404,7 +404,7 @@ final class PenPointer: NSObject, UIGestureRecognizerDelegate, UIPencilInteracti
     }
 
     @available(iOS 17.5, *)
-    private func handleSqueezePhase(_ phase: UIPencilInteraction.Squeeze.Phase) {
+    private func handleSqueezePhase(_ phase: UIPencilInteraction.Phase) {
         switch phase {
         case .began:
             squeezeState = PencilSqueezeState(
