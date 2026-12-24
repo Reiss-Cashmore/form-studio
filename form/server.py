@@ -667,6 +667,17 @@ def make_handler(st: Studio, remote: Remote | None = None):
             if rest == "/result":                          # what the window draws of a Bench entry's result (form/resultview.py)
                 from . import resultview
                 return self._json(resultview.describe(st, p, q.get("id") or "", {k: q[k] for k in ("study", "setup") if q.get(k)}))
+            if rest == "/overlays":                        # read-only result overlays for the native client (form/overlays_api.py)
+                from . import overlays_api
+                return self._json(overlays_api.listing(st, p))
+            mo = re.fullmatch(r"/overlays/([A-Za-z0-9_.:%-]+)", rest)
+            if mo:
+                from . import overlays_api
+                got = overlays_api.get(st, p, unquote(mo.group(1)))
+                if got is None:
+                    raise StudioError("No such overlay for the head revision.",
+                                      f"GET /api/projects/{pid}/overlays lists the overlays available now.", status=404)
+                return self._json(got)
             if rest == "/bench" or rest.startswith("/bench/"):     # the Bench: every study, route and document (form/studies.py)
                 from . import studies
                 sid = rest[len("/bench/"):] if rest.startswith("/bench/") else ""
