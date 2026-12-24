@@ -24,7 +24,7 @@ struct CameraBarView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .tint(isActive ? .accentColor : .secondary.opacity(0.55))
+                    .tint(isActive ? Color.accentColor : Color.secondary.opacity(0.55))
                     .accessibilityIdentifier("camera-\(preset.rawValue)")
                 }
             }
@@ -41,8 +41,8 @@ struct CameraBarView: View {
                 .font(.caption.weight(.medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(.orange.opacity(0.2), in: Capsule())
-                .overlay(Capsule().strokeBorder(.orange.opacity(0.5), lineWidth: 1))
+                .background(Color.orange.opacity(0.2), in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.orange.opacity(0.5), lineWidth: 1) }
                 .foregroundStyle(.orange)
             }
 
@@ -64,7 +64,7 @@ struct CameraBarView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.blue.opacity(0.5), lineWidth: 1))
+                .overlay { Capsule().strokeBorder(Color.blue.opacity(0.5), lineWidth: 1) }
             }
 
             Button {

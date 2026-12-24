@@ -124,7 +124,7 @@ struct PipelineRunBar: View {
                 }
             }
 
-            if let jobError = job.error, !jobError.isEmpty {
+            if let jobError = job.errorMessageText, !jobError.isEmpty {
                 Text(verbatim: jobError)
                     .font(.caption)
                     .foregroundStyle(.red)
@@ -170,14 +170,14 @@ struct PipelineRunBar: View {
                 activeJob = status
 
                 let lower = status.state.lowercased()
-                if lower == "done" || lower == "failed" {
+                if lower != "running" && lower != "queued" {
                     await appState.loadProject(id: targetProjectID)
                     await appState.refreshStudio()
                     onPipelineFinished?()
                     await scheduleCompletionNotification(
                         projectID: targetProjectID,
                         succeeded: lower == "done",
-                        error: status.error
+                        error: status.errorMessageText
                     )
                     return
                 }
@@ -194,10 +194,11 @@ struct PipelineRunBar: View {
     }
 
     private func requestNotificationPermissionIfNeeded() {
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
             if settings.authorizationStatus == .notDetermined {
-                center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+                _ = try? await center.requestAuthorization(options: [.alert, .sound])
             }
         }
     }

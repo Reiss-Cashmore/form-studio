@@ -12,11 +12,12 @@ enum WorkspaceTab: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @ObservedObject var appState: AppState
     @State private var selectedTab: WorkspaceTab = .viewer
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
     @State private var showDiagnostics = false
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             ProjectsSidebarView(
                 appState: appState,
                 onOpenSettings: { showSettings = true },

@@ -221,7 +221,7 @@ private struct WorkspaceProjectRow: View {
                 if let checks = project.checks {
                     Text(verbatim: "\(checks.pass)P · \(checks.warn)W · \(checks.fail)F")
                         .font(.caption2.monospaced())
-                        .foregroundStyle(checks.fail > 0 ? .red : .secondary)
+                        .foregroundStyle(checks.fail > 0 ? Color.red : Color.secondary)
                 }
             }
 
@@ -262,7 +262,7 @@ private struct PurposeBadge: View {
                 (isModel ? Color.indigo : Color.teal).opacity(0.16),
                 in: Capsule()
             )
-            .foregroundStyle(isModel ? .indigo : .teal)
+            .foregroundStyle(isModel ? Color.indigo : Color.teal)
     }
 }
 

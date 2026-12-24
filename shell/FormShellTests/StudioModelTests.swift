@@ -123,6 +123,20 @@ final class StudioModelTests: XCTestCase {
         """
         let job = try JSONDecoder().decode(RunJobStatus.self, from: XCTUnwrap(jobJSON.data(using: .utf8)))
         XCTAssertEqual(job.state, "done")
+        XCTAssertNil(job.errorMessageText)
+
+        let failedJobJSON = """
+        {"id": "a1b2c3", "project": "vase", "state": "blocked", "error": {"message": "No printer selected.", "hint": "Pick one in Make."}}
+        """
+        let failedJob = try JSONDecoder().decode(RunJobStatus.self, from: XCTUnwrap(failedJobJSON.data(using: .utf8)))
+        XCTAssertEqual(failedJob.state, "blocked")
+        XCTAssertEqual(failedJob.errorMessageText, "No printer selected. Pick one in Make.")
+
+        let recipeJSON = """
+        {"id": "coupon", "title": "Fit coupon", "params": [{"name": "gap", "default": 0.2}], "features": ["base"]}
+        """
+        let recipe = try JSONDecoder().decode(RecipePublic.self, from: XCTUnwrap(recipeJSON.data(using: .utf8)))
+        XCTAssertEqual(recipe.parameters?.count, 1)
 
         let approveJSON = """
         {"release": "r01-50fc6f", "manifest": {"schema": "form-release/1"}}

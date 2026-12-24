@@ -41,10 +41,10 @@ struct ComposerView: View {
                         Color(uiColor: .secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                     )
-                    .overlay(
+                    .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                    )
+                    }
                     .disabled(isStreaming)
                     .accessibilityIdentifier("talk-composer-field")
 

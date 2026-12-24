@@ -51,7 +51,24 @@ struct FeatureTreeView: View {
     }
 
     private var parameterPairs: [(key: String, value: String)] {
-        guard let params = projectDetail?.project?.parameters else { return [] }
+        let project = projectDetail?.project
+        var params: [String: JSONValue]?
+        if let revisions = project?.revisions, let head = project?.head {
+            for entry in revisions {
+                guard case .object(let dict) = entry,
+                      case .number(let n)? = dict["n"],
+                      Int(n) == head,
+                      case .object(let values)? = dict["values"] else {
+                    continue
+                }
+                params = values
+                break
+            }
+        }
+        if params == nil {
+            params = project?.parameters
+        }
+        guard let params else { return [] }
         return params.keys.sorted().prefix(50).compactMap { key in
             guard let val = params[key] else { return nil }
             return (key: key, value: val.displayText)
@@ -148,7 +165,7 @@ private struct FeatureTreeRow: View {
         HStack(spacing: 8) {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "cube")
                 .font(.caption)
-                .foregroundStyle(isSelected ? .blue : (isHovered ? .orange : .secondary))
+                .foregroundStyle(isSelected ? Color.blue : (isHovered ? Color.orange : Color.secondary))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.name)
