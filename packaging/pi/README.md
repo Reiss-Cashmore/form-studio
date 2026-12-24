@@ -66,6 +66,14 @@ other machines).
 `[printer] name` and `envelope_mm` are what the checks use; `form setup --check` says when they differ from the
 slicer's machine preset, and offers the fix.
 
+Under `[chat]`, `agent = "antigravity"` selects the signed-in `agy` CLI instead of Claude Code (useful on a
+headless Pi where Claude is not signed in):
+
+```toml
+[chat]
+agent = "antigravity"
+```
+
 ## 3. Run it, and reach it without any engine change
 
 ```sh
@@ -111,7 +119,8 @@ works as a fallback.
 Run from the serving checkout (`~/form-studio`), clean and on `pi-shell-spike` for deploys:
 
 ```sh
-packaging/pi/deploy.sh deploy origin/pi-shell-spike   # fetch, ff-merge (or detach on a tag), restart, smoke /healthz (30 s)
+packaging/pi/deploy.sh deploy origin/pi-shell-spike   # targeted fetch, ff-merge (or detach on a tag), restart, smoke /healthz (30 s)
+packaging/pi/deploy.sh deploy --local <ref>            # skip fetch; deploy a local-only branch/commit and report local vs remote
 packaging/pi/deploy.sh --status                      # deployed sha, unit state, /healthz, version (--json for JSON)
 packaging/pi/deploy.sh --rollback <ref>              # refused (exit 2) if crossing data migrations, unless --force
 ```

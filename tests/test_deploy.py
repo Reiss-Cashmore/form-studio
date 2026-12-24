@@ -202,6 +202,60 @@ tail -n 40 "{j_file}"
         self.assertNotEqual(res_branch.returncode, 0)
         self.assertIn("pi-shell-spike", res_branch.stderr)
 
+    def _push_remote_commit(self, text: str, message: str) -> str:
+        pusher = self.tmp / "pusher"
+        if not pusher.exists():
+            subprocess.run(["git", "clone", str(self.origin), str(pusher)], check=True, capture_output=True)
+        (pusher / "README.md").write_text(text, encoding="utf-8")
+        _git(pusher, "add", "README.md")
+        _git(pusher, "commit", "-m", message)
+        _git(pusher, "push", "origin", "pi-shell-spike")
+        return _git(pusher, "rev-parse", "HEAD")
+
+    def test_targeted_fetch_ignores_broken_unrelated_local_ref(self) -> None:
+        new_sha = self._push_remote_commit("v3\n", "v3")
+        broken = self.serving / ".git" / "refs" / "heads" / "ghostex" / "bc4653b3"
+        broken.parent.mkdir(parents=True, exist_ok=True)
+        broken.write_text("deadbeefdeadbeefdeadbeefdeadbeefdeadbeef\n", encoding="utf-8")
+
+        res = self._run(["deploy", "origin/pi-shell-spike"])
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), new_sha)
+        self.assertIn("deploy.sh: remote ref", res.stdout)
+        self.assertIn("deployed origin/pi-shell-spike", res.stdout)
+
+    def test_local_deploy_does_not_fetch_origin(self) -> None:
+        (self.serving / "README.md").write_text("local-only\n", encoding="utf-8")
+        _git(self.serving, "add", "README.md")
+        _git(self.serving, "commit", "-m", "local-only commit")
+        local_sha = _git(self.serving, "rev-parse", "HEAD")
+        _git(self.serving, "remote", "set-url", "origin", str(self.tmp / "missing.git"))
+
+        res = self._run(["deploy", "--local", "pi-shell-spike"])
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), local_sha)
+        self.assertIn("deploy.sh: deploying local ref pi-shell-spike", res.stdout)
+        self.assertIn("origin not contacted", res.stdout)
+        self.assertIn("deployed pi-shell-spike", res.stdout)
+        calls = self.log_file.read_text(encoding="utf-8")
+        self.assertIn("systemctl --user restart form-studio", calls)
+
+    def test_local_commit_ahead_of_origin_falls_back_and_reports(self) -> None:
+        remote_sha = _git(self.serving, "rev-parse", "origin/pi-shell-spike")
+        (self.serving / "README.md").write_text("ahead-local\n", encoding="utf-8")
+        _git(self.serving, "add", "README.md")
+        _git(self.serving, "commit", "-m", "ahead local")
+        local_sha = _git(self.serving, "rev-parse", "HEAD")
+
+        res = self._run(["deploy", "pi-shell-spike"])
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), local_sha)
+        self.assertIn("local pi-shell-spike is ahead of remote origin/pi-shell-spike", res.stdout)
+        self.assertIn("deploying local-only commit(s)", res.stdout)
+        self.assertNotEqual(local_sha, remote_sha)
+        self.assertEqual(_git(self.serving, "rev-parse", "origin/pi-shell-spike"), remote_sha)
+        self.assertIn("deploy.sh: local ref pi-shell-spike", res.stdout)
+
     def test_smoke_success_and_bearer_never_printed(self) -> None:
         # Push a new commit to origin from a separate clone
         pusher = self.tmp / "pusher"

@@ -33,7 +33,8 @@ process = "0.20mm STRUCTURAL @MK4S 0.4"
 filament = "Prusament PLA @MK4S"
 
 [chat]
-cli = "claude"          # the agent runs on the Pi (Node.js arm64); its key lives in the Pi's home
+cli = "claude"          # Claude Code's command; the agent runs on the Pi (Node.js arm64), its key lives in the Pi's home
+# agent = "antigravity" # use the signed-in `agy` CLI instead of Claude Code (e.g. Claude is not signed in)
 
 [bench]
 auto_open = false       # no browser on a headless Pi
