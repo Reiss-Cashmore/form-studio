@@ -106,12 +106,18 @@ struct ProjectDetail: Codable, Equatable, Sendable {
 
 /// Purpose metadata returned inside `ProjectDetail.purpose`.
 struct PurposeDescription: Codable, Equatable, Sendable {
+    let purpose: String?
     let kind: String?
     let label: String?
     let isModel: Bool?
     let process: String?
 
+    var effectiveKind: String? {
+        purpose ?? kind
+    }
+
     enum CodingKeys: String, CodingKey {
+        case purpose
         case kind
         case label
         case isModel = "is_model"

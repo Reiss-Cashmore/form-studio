@@ -3,7 +3,9 @@ import SwiftUI
 enum WorkspaceTab: String, CaseIterable, Identifiable {
     case viewer = "Viewer"
     case talk = "Talk"
+    case bench = "Bench"
     case checks = "Checks & Make"
+    case printSetup = "Print"
     case outputs = "Outputs"
 
     var id: String { rawValue }
@@ -14,6 +16,7 @@ struct ContentView: View {
     @State private var selectedTab: WorkspaceTab = .viewer
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
+    @State private var showStudioSettings = false
     @State private var showDiagnostics = false
 
     var body: some View {
@@ -32,6 +35,16 @@ struct ContentView: View {
         }) {
             ServerSheet(url: $appState.engineURL)
         }
+        .sheet(isPresented: $showStudioSettings) {
+            NavigationStack {
+                StudioSettingsView(appState: appState)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showStudioSettings = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showDiagnostics) {
             NavigationStack {
                 DiagnosticsView()
@@ -49,13 +62,36 @@ struct ContentView: View {
 
     // MARK: - Detail Workspace
 
+    private func isPrintPurpose(project: ProjectSummary?) -> Bool {
+        if let purpose = appState.selectedProjectDetail?.purpose {
+            if purpose.isModel == true {
+                return false
+            }
+            if let kind = purpose.effectiveKind, !kind.isEmpty {
+                return kind == "print"
+            }
+        }
+        if let summaryPurpose = project?.purpose, !summaryPurpose.isEmpty {
+            return summaryPurpose == "print"
+        }
+        return false
+    }
+
+    private func visibleTabs(for project: ProjectSummary?) -> [WorkspaceTab] {
+        let showPrint = isPrintPurpose(project: project)
+        return WorkspaceTab.allCases.filter { tab in
+            tab != .printSetup || showPrint
+        }
+    }
+
     @ViewBuilder
     private var detailContent: some View {
         if let projectID = appState.selectedProjectID {
             let selectedProject = appState.studio?.projects.first(where: { $0.id == projectID })
+            let tabs = visibleTabs(for: selectedProject)
             VStack(spacing: 0) {
                 Picker("Workspace", selection: $selectedTab) {
-                    ForEach(WorkspaceTab.allCases) { tab in
+                    ForEach(tabs) { tab in
                         Text(tab.rawValue).tag(tab)
                     }
                 }
@@ -75,14 +111,38 @@ struct ContentView: View {
                     }
                 case .talk:
                     TalkView(appState: appState, projectID: projectID)
+                case .bench:
+                    BenchTabView(appState: appState, projectID: projectID)
                 case .checks:
                     MakeTabView(appState: appState, projectID: projectID)
+                case .printSetup:
+                    PrintSetupView(appState: appState, projectDetail: appState.selectedProjectDetail)
                 case .outputs:
                     OutputsTabView(appState: appState, projectID: projectID)
                 }
             }
             .navigationTitle(appState.selectedProjectDetail?.project?.name ?? selectedProject?.name ?? projectID)
             .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        showStudioSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .accessibilityIdentifier("studio-settings-button")
+                }
+            }
+            .onChange(of: appState.selectedProjectID) { _, _ in
+                if selectedTab == .printSetup && !isPrintPurpose(project: selectedProject) {
+                    selectedTab = .viewer
+                }
+            }
+            .onChange(of: appState.selectedProjectDetail?.purpose) { _, _ in
+                if selectedTab == .printSetup && !isPrintPurpose(project: selectedProject) {
+                    selectedTab = .viewer
+                }
+            }
         } else if selectedTab == .talk {
             TalkView(appState: appState, projectID: nil)
                 .navigationTitle("Talk")
@@ -92,6 +152,14 @@ struct ContentView: View {
                         Button("Projects") {
                             selectedTab = .viewer
                         }
+                    }
+                    ToolbarItem(placement: .automatic) {
+                        Button {
+                            showStudioSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
+                        .accessibilityIdentifier("studio-settings-button")
                     }
                 }
         } else {
@@ -110,6 +178,16 @@ struct ContentView: View {
             }
             .navigationTitle("Form Studio")
             .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        showStudioSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .accessibilityIdentifier("studio-settings-button")
+                }
+            }
         }
     }
 }

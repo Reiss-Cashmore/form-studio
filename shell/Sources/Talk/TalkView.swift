@@ -559,7 +559,7 @@ private final class TalkController: ObservableObject {
             let sessionID = try await ensureConversationID(
                 using: appState,
                 projectID: projectID,
-                draft: !attachments.isEmpty
+                draft: true
             )
             var payload: [String: JSONValue] = [
                 "message": .string(message)

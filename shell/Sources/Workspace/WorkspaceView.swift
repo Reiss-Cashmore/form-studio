@@ -12,6 +12,8 @@ struct WorkspaceView: View {
     @State private var hoveredFeature: String?
     @State private var activeTool: PenPointerTool = .select
     @State private var showInspector = true
+    @State private var selectedOverlayID: String?
+    @State private var activeOverlayPayload: OverlayFieldPayload?
 
     init(appState: AppState, project: ProjectSummary) {
         self.appState = appState
@@ -29,28 +31,45 @@ struct WorkspaceView: View {
         Group {
             if let designView = appState.selectedDesignView, designView.projectID == projectID {
                 HStack(spacing: 0) {
-                    ZStack(alignment: .bottom) {
+                    ZStack {
                         ViewerContainerView(
                             design: designView,
                             cameraTrigger: $cameraTrigger,
                             selectedFeature: $selectedFeature,
                             hoveredFeature: $hoveredFeature,
-                            activeTool: $activeTool
+                            activeTool: $activeTool,
+                            overlayPayload: activeOverlayPayload
                         )
                         .ignoresSafeArea(edges: .bottom)
 
-                        CameraBarView(
-                            cameraTrigger: $cameraTrigger,
-                            activeTool: $activeTool,
-                            hoveredFeature: hoveredFeature,
-                            selectedFeature: $selectedFeature
-                        )
-                        .padding()
+                        VStack(spacing: 0) {
+                            OverlayPickerBar(
+                                appState: appState,
+                                projectID: projectID,
+                                selectedOverlayID: $selectedOverlayID
+                            ) { payload in
+                                activeOverlayPayload = payload
+                            }
+                            .padding(.horizontal)
+                            .padding(.top, 8)
+
+                            Spacer(minLength: 0)
+
+                            CameraBarView(
+                                cameraTrigger: $cameraTrigger,
+                                activeTool: $activeTool,
+                                hoveredFeature: hoveredFeature,
+                                selectedFeature: $selectedFeature
+                            )
+                            .padding()
+                        }
                     }
 
                     if showInspector {
                         Divider()
                         FeatureTreeView(
+                            appState: appState,
+                            projectID: projectID,
                             designView: designView,
                             projectDetail: appState.selectedProjectDetail,
                             selectedFeature: $selectedFeature,
@@ -96,6 +115,8 @@ struct WorkspaceView: View {
         .onChange(of: projectID) { _, _ in
             selectedFeature = nil
             hoveredFeature = nil
+            selectedOverlayID = nil
+            activeOverlayPayload = nil
             cameraTrigger = WorkspaceCameraTrigger(preset: .isometric, sequence: cameraTrigger.sequence + 1)
         }
     }

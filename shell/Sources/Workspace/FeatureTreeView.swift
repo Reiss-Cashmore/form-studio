@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Paginated/bounded feature & parameter inspector synchronized with `DesignViewer` selection.
 struct FeatureTreeView: View {
+    @ObservedObject var appState: AppState
+    let projectID: String
     let designView: DecodedDesignView?
     let projectDetail: ProjectDetail?
     @Binding var selectedFeature: String?
@@ -9,10 +11,29 @@ struct FeatureTreeView: View {
 
     @State private var featureDisplayLimit = 50
     @State private var showParameters = false
+    @State private var actionFeatureItem: FeatureRowItem?
 
     private static let pageSize = 50
 
+    private var suppressedFeatureIDs: Set<String> {
+        guard let features = projectDetail?.project?.features else { return [] }
+        var result = Set<String>()
+        for entry in features {
+            guard case .object(let dict) = entry,
+                  case .bool(true)? = dict["suppressed"] else {
+                continue
+            }
+            if case .string(let name)? = dict["name"] {
+                result.insert(name)
+            } else if case .string(let id)? = dict["id"] {
+                result.insert(id)
+            }
+        }
+        return result
+    }
+
     private var featureItems: [FeatureRowItem] {
+        let suppressed = suppressedFeatureIDs
         if let features = designView?.features, !features.isEmpty {
             return features.enumerated().map { idx, mesh in
                 FeatureRowItem(
@@ -20,7 +41,8 @@ struct FeatureTreeView: View {
                     name: mesh.feature,
                     part: mesh.part,
                     triangleCount: mesh.triangleCount,
-                    vertexCount: mesh.vertexCount
+                    vertexCount: mesh.vertexCount,
+                    isSuppressed: suppressed.contains(mesh.feature)
                 )
             }
         }
@@ -29,7 +51,14 @@ struct FeatureTreeView: View {
         return fallbackSource.enumerated().compactMap { idx, entry in
             switch entry {
             case .string(let name):
-                return FeatureRowItem(id: "\(idx)-\(name)", name: name, part: nil, triangleCount: nil, vertexCount: nil)
+                return FeatureRowItem(
+                    id: "\(idx)-\(name)",
+                    name: name,
+                    part: nil,
+                    triangleCount: nil,
+                    vertexCount: nil,
+                    isSuppressed: suppressed.contains(name)
+                )
             case .object(let dict):
                 let name: String
                 if case .string(let n)? = dict["name"] {
@@ -39,7 +68,14 @@ struct FeatureTreeView: View {
                 } else {
                     name = "feature_\(idx)"
                 }
-                return FeatureRowItem(id: "\(idx)-\(name)", name: name, part: nil, triangleCount: nil, vertexCount: nil)
+                return FeatureRowItem(
+                    id: "\(idx)-\(name)",
+                    name: name,
+                    part: nil,
+                    triangleCount: nil,
+                    vertexCount: nil,
+                    isSuppressed: suppressed.contains(name)
+                )
             default:
                 return nil
             }
@@ -57,7 +93,7 @@ struct FeatureTreeView: View {
             for entry in revisions {
                 guard case .object(let dict) = entry,
                       case .number(let n)? = dict["n"],
-                      Int(n) == head,
+                      Int(exactly: n) == head,
                       case .object(let values)? = dict["values"] else {
                     continue
                 }
@@ -88,7 +124,10 @@ struct FeatureTreeView: View {
                             FeatureTreeRow(
                                 item: item,
                                 isSelected: selectedFeature == item.name,
-                                isHovered: hoveredFeature == item.name
+                                isHovered: hoveredFeature == item.name,
+                                onActions: projectDetail?.project?.head != nil && !appState.isSmokeMode
+                                    ? { actionFeatureItem = item }
+                                    : nil
                             )
                             .id(item.name)
                             .contentShape(Rectangle())
@@ -97,6 +136,15 @@ struct FeatureTreeView: View {
                                     selectedFeature = nil
                                 } else {
                                     selectedFeature = item.name
+                                }
+                            }
+                            .contextMenu {
+                                if projectDetail?.project?.head != nil, !appState.isSmokeMode {
+                                    Button {
+                                        actionFeatureItem = item
+                                    } label: {
+                                        Label("Feature Actions…", systemImage: "slider.horizontal.3")
+                                    }
                                 }
                             }
                         }
@@ -144,6 +192,20 @@ struct FeatureTreeView: View {
                     proxy.scrollTo(newValue, anchor: .center)
                 }
             }
+            .sheet(item: $actionFeatureItem) { item in
+                if let expectHead = projectDetail?.project?.head {
+                    FeatureActionsSheet(
+                        appState: appState,
+                        projectID: projectID,
+                        featureID: item.name,
+                        featureLabel: item.name,
+                        isSuppressed: item.isSuppressed,
+                        expectHead: expectHead
+                    ) { _ in
+                        selectedFeature = nil
+                    }
+                }
+            }
         }
     }
 }
@@ -154,12 +216,14 @@ private struct FeatureRowItem: Identifiable {
     let part: String?
     let triangleCount: Int?
     let vertexCount: Int?
+    let isSuppressed: Bool
 }
 
 private struct FeatureTreeRow: View {
     let item: FeatureRowItem
     let isSelected: Bool
     let isHovered: Bool
+    let onActions: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -184,6 +248,17 @@ private struct FeatureTreeRow: View {
             }
 
             Spacer(minLength: 4)
+
+            if let onActions {
+                Button(action: onActions) {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Feature Actions")
+                .accessibilityIdentifier("feature-actions-\(item.name)")
+            }
         }
         .padding(.vertical, 2)
         .listRowBackground(

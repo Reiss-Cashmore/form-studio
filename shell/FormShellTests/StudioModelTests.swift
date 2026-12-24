@@ -201,4 +201,71 @@ final class StudioModelTests: XCTestCase {
         XCTAssertEqual(conv.items?.count, 2)
         XCTAssertEqual(conv.state, "idle")
     }
+
+    func testDecodePurposeDescriptionModel() throws {
+        let json = """
+        {"purpose":"model","label":"Just a 3D model","process":"cnc"}
+        """
+        let purpose = try JSONDecoder().decode(
+            PurposeDescription.self,
+            from: XCTUnwrap(json.data(using: .utf8))
+        )
+        XCTAssertEqual(purpose.purpose, "model")
+        XCTAssertNil(purpose.kind)
+        XCTAssertEqual(purpose.effectiveKind, "model")
+        XCTAssertEqual(purpose.label, "Just a 3D model")
+        XCTAssertEqual(purpose.process, "cnc")
+    }
+
+    func testDecodeOverlayFieldPayload() throws {
+        let json = """
+        {
+          "id": "fea.von_mises",
+          "kind": "stress",
+          "title": "Von Mises Stress",
+          "unit": "MPa",
+          "min": 0.0,
+          "max": 1.0,
+          "evidence_class": "computed",
+          "vertex_count": 3,
+          "triangle_count": 1,
+          "values": "AAAAAAAAAD8AAIA/",
+          "positions": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA",
+          "indices": "AAAAAAEAAAACAAAA",
+          "colors": "/wAA/wD/AP8AAP//",
+          "legend": {
+            "title": "Von Mises Stress",
+            "unit": "MPa",
+            "stops": [
+              {"position": 0.0, "label": "0", "color": "#d8d3c8"},
+              {"position": 1.0, "label": "1", "color": "#ffffff"}
+            ]
+          }
+        }
+        """
+        let payload = try JSONDecoder().decode(
+            OverlayFieldPayload.self,
+            from: XCTUnwrap(json.data(using: .utf8))
+        )
+        XCTAssertEqual(payload.id, "fea.von_mises")
+        XCTAssertEqual(payload.effectiveLegendStops.count, 2)
+
+        let scalars = try payload.decodeScalars()
+        XCTAssertEqual(scalars, [0.0, 0.5, 1.0])
+
+        let positions = try payload.decodePositions()
+        XCTAssertEqual(positions.count, 3)
+        XCTAssertEqual(positions[0], SIMD3<Float>(0, 0, 0))
+        XCTAssertEqual(positions[1], SIMD3<Float>(1, 0, 0))
+        XCTAssertEqual(positions[2], SIMD3<Float>(0, 1, 0))
+
+        let indices = try payload.decodeIndices()
+        XCTAssertEqual(indices, [0, 1, 2])
+
+        let colors = try XCTUnwrap(try payload.decodeColorBuffer())
+        XCTAssertEqual(colors.count, 3)
+        XCTAssertEqual(colors[0], SIMD4<Float>(1, 0, 0, 1))
+        XCTAssertEqual(colors[1], SIMD4<Float>(0, 1, 0, 1))
+        XCTAssertEqual(colors[2], SIMD4<Float>(0, 0, 1, 1))
+    }
 }

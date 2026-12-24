@@ -25,7 +25,7 @@ struct PrintSetupView: View {
             if purpose.isModel == true {
                 return "model"
             }
-            if let kind = purpose.kind, !kind.isEmpty {
+            if let kind = purpose.effectiveKind, !kind.isEmpty {
                 return kind
             }
         }

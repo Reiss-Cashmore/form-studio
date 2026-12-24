@@ -55,6 +55,7 @@ struct ViewerContainerView: UIViewRepresentable {
     @Binding var selectedFeature: String?
     @Binding var hoveredFeature: String?
     @Binding var activeTool: PenPointerTool
+    var overlayPayload: OverlayFieldPayload? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -69,15 +70,17 @@ struct ViewerContainerView: UIViewRepresentable {
         context.coordinator.load(design: design, into: viewer)
         context.coordinator.applyCamera(cameraTrigger, to: viewer)
         context.coordinator.syncSelection(selectedFeature, to: viewer)
+        context.coordinator.syncOverlay(overlayPayload, to: viewer)
         context.coordinator.attachPen(to: viewer)
         context.coordinator.syncTool(activeTool)
         return viewer
     }
 
     func updateUIView(_ uiView: DesignViewer, context: Context) {
-        context.coordinator.loadIfNeeded(design: design, into: uiView)
+        let reloaded = context.coordinator.loadIfNeeded(design: design, into: uiView)
         context.coordinator.applyCameraIfNeeded(cameraTrigger, to: uiView)
         context.coordinator.syncSelection(selectedFeature, to: uiView)
+        context.coordinator.syncOverlay(overlayPayload, to: uiView, forceReapply: reloaded)
         context.coordinator.syncTool(activeTool)
     }
 
@@ -87,12 +90,27 @@ struct ViewerContainerView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator {
+        private struct OverlayIdentity: Equatable {
+            let id: String
+            let vertexCount: Int?
+            let valuesBase64: String?
+            let colorsBase64: String?
+
+            init(_ payload: OverlayFieldPayload) {
+                self.id = payload.id
+                self.vertexCount = payload.vertexCount
+                self.valuesBase64 = payload.valuesBase64
+                self.colorsBase64 = payload.colorsBase64
+            }
+        }
+
         private var loadedProjectID: String?
         private var loadedPayloadBytes: Int?
         private var loadedTriangles: Int?
         private var lastCameraTrigger: WorkspaceCameraTrigger?
         private var lastSyncedSelection: String?
         private var lastSyncedTool: PenPointerTool?
+        private var lastAppliedOverlay: OverlayIdentity?
 
         private let penPointer = PenPointer()
         private var selectedFeature: Binding<String?>
@@ -121,13 +139,30 @@ struct ViewerContainerView: UIViewRepresentable {
             )
         }
 
-        func loadIfNeeded(design: DecodedDesignView, into viewer: DesignViewer) {
+        func loadIfNeeded(design: DecodedDesignView, into viewer: DesignViewer) -> Bool {
             guard loadedProjectID != design.projectID
                 || loadedPayloadBytes != design.payloadBytes
                 || loadedTriangles != design.totalTriangles else {
-                return
+                return false
             }
             load(design: design, into: viewer)
+            return true
+        }
+
+        func syncOverlay(
+            _ payload: OverlayFieldPayload?,
+            to viewer: DesignViewer,
+            forceReapply: Bool = false
+        ) {
+            if let payload {
+                let identity = OverlayIdentity(payload)
+                guard forceReapply || lastAppliedOverlay != identity else { return }
+                lastAppliedOverlay = identity
+                OverlayRenderer.applyOverlay(payload, to: viewer)
+            } else if lastAppliedOverlay != nil {
+                lastAppliedOverlay = nil
+                OverlayRenderer.clearOverlay(from: viewer)
+            }
         }
 
         func applyCamera(_ trigger: WorkspaceCameraTrigger, to viewer: DesignViewer) {
