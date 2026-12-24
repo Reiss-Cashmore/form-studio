@@ -75,7 +75,7 @@ own logic is interface and input (`12-native-client.md` §1).
 | 5 · Decide | L §4 | the renderer and the pen design are written from the numbers into `RESULTS.md` and this plan |
 | 6 · The app | L | the Mac app's features on the iPad in the chosen renderer; Make mode; pen as the pointer (Phase 1 vertical slice & parallel dispatch spec: `13-native-client-phase1.md`) |
 | 7 · Performance, slicing, deploy | E, F, H | `machine.json`; a coupon sliced on the Pi with its evidence; `deploy.sh` |
-| 8 · Pencil, implemented | L | the pen features the numbers justified, last |
+| 8 · Pencil, implemented | L | the pen features the numbers justified, last (Phase 8 Apple Pencil, face picking & 3D gizmo spec: `14-native-client-phase3-pencil.md`) |
 
 Phases 1, 2, 3 and 4 run together: E1 needs nothing but the engine, the Pi already runs C, and the probe build is
 gated only on its skeleton building green in Xcode Cloud (`12-native-client.md` §5). E's bench can run in the
