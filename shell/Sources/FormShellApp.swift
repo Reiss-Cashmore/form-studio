@@ -1,17 +1,15 @@
-// Form Studio's iPad probe harness (docs/plans/ipad/12-native-client.md).
+// Form Studio iPad native client (docs/plans/ipad/12-native-client.md).
 import SwiftUI
 
 @main
 struct FormShellApp: App {
-    init() {
-        PasteboardLaunchCapture.shared.captureAtLaunch()
-    }
+    @StateObject private var appState = AppState()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(appState: appState)
                 .onOpenURL { url in
-                    FilesInInbox.shared.receive(url)
+                    appState.handleIncomingURL(url)
                 }
         }
     }

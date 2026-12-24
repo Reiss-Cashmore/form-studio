@@ -61,6 +61,26 @@ final class GeometryTests: XCTestCase {
         }
     }
 
+    func testRealViewFixtureDecodesWithDesignViewLoader() throws {
+        let bundle = Bundle(for: GeometryTests.self)
+        let fixtureURL = try XCTUnwrap(
+            bundle.url(forResource: "view-sample.real", withExtension: "json")
+                ?? bundle.url(forResource: "view-sample.real", withExtension: "json", subdirectory: "Fixtures"),
+            "Missing Fixtures/view-sample.real.json in test bundle"
+        )
+
+        let jsonData = try Data(contentsOf: fixtureURL)
+        let decoded = try DesignViewLoader.decode(data: jsonData, projectID: "coupon")
+
+        XCTAssertEqual(decoded.projectID, "coupon")
+        XCTAssertEqual(decoded.features.map(\.feature), ["bar", "origin", "slots"])
+        XCTAssertEqual(decoded.totalVertices, 150)
+        XCTAssertEqual(decoded.totalTriangles, 96)
+        XCTAssertLessThan(decoded.boundsMin.x, decoded.boundsMax.x)
+        XCTAssertLessThan(decoded.boundsMin.y, decoded.boundsMax.y)
+        XCTAssertLessThan(decoded.boundsMin.z, decoded.boundsMax.z)
+    }
+
     private func decodeFloat32Array(base64: String) throws -> [Float32] {
         let data = try XCTUnwrap(Data(base64Encoded: base64), "Invalid base64 for Float32 array")
         let wordSize = MemoryLayout<UInt32>.size

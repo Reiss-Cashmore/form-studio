@@ -50,6 +50,51 @@ struct EngineUploadResult {
     let durationMs: Int
 }
 
+/// Metadata for a file attached to a conversation via `POST /api/conversations/<id>/attach`.
+struct ConversationAttachment: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let kind: String?
+    let size: Int64?
+    let file: String?
+    let placed: String?
+    let converted: String?
+    let warning: String?
+    let mesh: JSONValue?
+    let source: JSONValue?
+}
+
+/// Response from `POST /api/conversations/<id>/attach`.
+struct UploadAttachmentResponse: Codable, Equatable, Sendable {
+    let attachments: [ConversationAttachment]
+}
+
+/// Tracks files opened via `.onOpenURL` (Files app, AirDrop, or document hand-off) for Phase 1 ingestion.
+@MainActor
+final class IncomingFileInbox: ObservableObject {
+    @Published private(set) var pendingURLs: [URL] = []
+
+    var latestURL: URL? {
+        pendingURLs.last
+    }
+
+    func receive(_ url: URL) {
+        if !pendingURLs.contains(url) {
+            pendingURLs.append(url)
+        }
+        ProbeLog.shared.log("files", "Received incoming URL: \(url.lastPathComponent)")
+    }
+
+    func consumeLatest() -> URL? {
+        guard !pendingURLs.isEmpty else { return nil }
+        return pendingURLs.removeLast()
+    }
+
+    func remove(_ url: URL) {
+        pendingURLs.removeAll { $0 == url }
+    }
+}
+
 /// Raw `application/octet-stream` uploader matching `form/web/core.js`'s `upload(path, bytes, onProgress)`.
 ///
 /// The web client posts raw bytes to `/api/conversations/<session>/attach?name=<encoded>` (or any `/api/...`

@@ -1,235 +1,365 @@
 import SwiftUI
 
-@MainActor
-final class ProbeRunner: ObservableObject {
-    @Published var resultsByID: [String: ExperimentResult] = [:]
-    @Published var savedReports: [(url: URL, report: Report)] = []
-    @Published var latestReportURL: URL?
-    @Published var latestReport: Report?
-    @Published var isRunning = false
+enum WorkspaceTab: String, CaseIterable, Identifiable {
+    case viewer = "Viewer"
+    case talk = "Talk"
+    case checks = "Checks & Make"
+    case outputs = "Outputs"
 
-    /// Populated by unit A1 when the Engine implementation is wired in.
-    var engine: Engine?
-
-    func configureEngine(url: URL = ServerSettings.engineURL) {
-        let token = try? Keychain.read(
-            service: Keychain.defaultService,
-            account: Keychain.bearerAccount
-        )
-        engine = FormEngine(baseURL: url, bearerToken: token)
-    }
-
-    func loadSavedReports() {
-        _ = ReportStore.shared.finalizeCrashedRunIfNeeded()
-        savedReports = ReportStore.shared.loadAll()
-        if latestReport == nil, let first = savedReports.first {
-            latestReport = first.report
-            latestReportURL = first.url
-            for result in first.report.results where resultsByID[result.id] == nil {
-                resultsByID[result.id] = result
-            }
-        }
-    }
-
-    func runAll(onlyLogic: Bool = false) async {
-        guard !isRunning else { return }
-        isRunning = true
-        defer { isRunning = false }
-
-        var report = Report.current(results: [])
-        let started = try? ReportStore.shared.beginRun(report)
-
-        let experiments: [Experiment]
-        if onlyLogic {
-            experiments = Registry.all.filter { $0.needs.contains(.cloud) }
-        } else {
-            experiments = Registry.all
-        }
-
-        for experiment in experiments {
-            ReportStore.shared.markExperimentStarted(id: experiment.id, question: experiment.question)
-            let result = await experiment.run(engine: engine)
-            resultsByID[experiment.id] = result
-            report.results.append(result)
-            if let started {
-                latestReportURL = try? ReportStore.shared.commitStep(report, filename: started.filename)
-            }
-        }
-
-        report.diagnostics = ProbeLog.shared.diagnosticsSnapshot(tailLines: 200)
-
-        if !onlyLogic, let engine {
-            let postStart = Date()
-            do {
-                let response = try await engine.postProbe(report, name: report.name)
-                let elapsedMs = max(0, Int(Date().timeIntervalSince(postStart) * 1000))
-                let ok = (200..<300).contains(response.response.statusCode)
-                let postResult = ExperimentResult(
-                    id: "post-probe",
-                    question: "Did the harness post the report to the engine?",
-                    status: ok ? .pass : .fail,
-                    durationMs: elapsedMs,
-                    metrics: ["status_code": .number(Double(response.response.statusCode))],
-                    samples: [],
-                    notes: "POST /api/probe/\(report.name) -> HTTP \(response.response.statusCode)"
-                )
-                report.results.append(postResult)
-            } catch {
-                let elapsedMs = max(0, Int(Date().timeIntervalSince(postStart) * 1000))
-                let postResult = ExperimentResult(
-                    id: "post-probe",
-                    question: "Did the harness post the report to the engine?",
-                    status: .fail,
-                    durationMs: elapsedMs,
-                    metrics: [:],
-                    samples: [],
-                    notes: "POST /api/probe/\(report.name) failed: \(error.localizedDescription)"
-                )
-                report.results.append(postResult)
-            }
-        }
-
-        if let started {
-            latestReportURL = try? ReportStore.shared.finishRun(report, filename: started.filename)
-        } else {
-            latestReportURL = try? ReportStore.shared.save(report)
-        }
-        latestReport = report
-        savedReports = ReportStore.shared.loadAll()
-    }
+    var id: String { rawValue }
 }
 
 struct ContentView: View {
-    @StateObject private var runner = ProbeRunner()
-    @State private var engineURL = ServerSettings.engineURL
+    @ObservedObject var appState: AppState
+    @State private var selectedTab: WorkspaceTab = .viewer
     @State private var showSettings = false
-    @State private var didRunSmoke = false
+    @State private var showDiagnostics = false
+    @State private var cameraPreset: NamedCameraView = .isometric
+    @State private var selectedFeature: String?
+    @State private var activeTool: PenPointerTool = .select
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let report = runner.latestReport, let url = runner.latestReportURL {
-                    Section("Latest Report") {
-                        NavigationLink {
-                            ReportView(report: report, fileURL: url)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(report.name)
-                                    .font(.headline)
-                                Text("\(report.results.count) results")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
+        NavigationSplitView {
+            sidebarContent
+        } detail: {
+            detailContent
+        }
+        .sheet(isPresented: $showSettings, onDismiss: {
+            appState.configureEngine(url: appState.engineURL)
+            Task { await appState.refreshStudio() }
+        }) {
+            ServerSheet(url: $appState.engineURL)
+        }
+        .sheet(isPresented: $showDiagnostics) {
+            NavigationStack {
+                DiagnosticsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showDiagnostics = false }
                         }
-                        ShareLink("Share Report JSON", item: url)
                     }
-                }
+            }
+        }
+        .task {
+            await appState.refreshStudio()
+        }
+    }
 
+    // MARK: - Sidebar (Phase 1A Home extension point)
+
+    private var sidebarContent: some View {
+        List(selection: Binding(
+            get: { appState.selectedProjectID },
+            set: { newID in
+                Task { await appState.selectProject(newID) }
+            }
+        )) {
+            if let errorMessage = appState.errorMessage {
                 Section {
-                    NavigationLink("Diagnostics") { DiagnosticsView() }
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
+            }
 
-                Section("Experiments") {
-                    ForEach(Registry.all, id: \.id) { experiment in
-                        let result = runner.resultsByID[experiment.id]
-                        NavigationLink {
-                            ExperimentDetailView(experiment: experiment, result: result)
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(experiment.id)
-                                        .font(.headline)
-                                    Text(experiment.question)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                StatusBadge(status: result?.status)
-                            }
-                        }
-                    }
-                }
-
-                if !runner.savedReports.isEmpty {
-                    Section("Saved Reports") {
-                        ForEach(runner.savedReports, id: \.url) { item in
-                            NavigationLink {
-                                ReportView(report: item.report, fileURL: item.url)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.report.name)
-                                        .font(.body)
-                                    Text(item.url.lastPathComponent)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+            Section("Projects") {
+                let projects = appState.studio?.projects ?? []
+                if projects.isEmpty {
+                    Text(appState.isLoadingStudio ? "Loading projects…" : "No projects loaded")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(projects) { project in
+                        ProjectSidebarRow(project: project)
+                            .tag(project.id)
                     }
                 }
             }
+        }
+        .navigationTitle("Form Studio")
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Label("Server", systemImage: "server.rack")
+                }
+                .accessibilityIdentifier("server-button")
+            }
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    showDiagnostics = true
+                } label: {
+                    Label("Diagnostics", systemImage: "stethoscope")
+                }
+                .accessibilityIdentifier("diagnostics-button")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Task { await appState.refreshStudio() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(appState.isLoadingStudio || appState.isSmokeMode)
+                .accessibilityIdentifier("refresh-studio")
+            }
+        }
+    }
+
+    // MARK: - Detail Workspace
+
+    @ViewBuilder
+    private var detailContent: some View {
+        if let projectID = appState.selectedProjectID {
+            VStack(spacing: 0) {
+                Picker("Workspace", selection: $selectedTab) {
+                    ForEach(WorkspaceTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+
+                Divider()
+
+                switch selectedTab {
+                case .viewer:
+                    viewerTab(projectID: projectID)
+                case .talk:
+                    talkPlaceholder(projectID: projectID)
+                case .checks:
+                    checksPlaceholder(projectID: projectID)
+                case .outputs:
+                    outputsPlaceholder(projectID: projectID)
+                }
+            }
+            .navigationTitle(appState.selectedProjectDetail?.project?.name ?? projectID)
+            .inlineTitle()
+        } else {
+            ContentUnavailableView(
+                "Select a Project",
+                systemImage: "cube.transparent",
+                description: Text("Choose a design from the sidebar or configure your Form Studio server.")
+            )
             .navigationTitle("Form Studio")
             .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    Button("Server") {
-                        showSettings = true
+        }
+    }
+
+    @ViewBuilder
+    private func viewerTab(projectID: String) -> some View {
+        if let designView = appState.selectedDesignView {
+            ZStack(alignment: .bottomLeading) {
+                DesignViewerRepresentable(
+                    design: designView,
+                    cameraPreset: $cameraPreset,
+                    selectedFeature: $selectedFeature,
+                    activeTool: $activeTool
+                )
+                .ignoresSafeArea(edges: .bottom)
+
+                HStack(spacing: 12) {
+                    ForEach(NamedCameraView.allCases, id: \.self) { preset in
+                        Button(preset.rawValue.capitalized) {
+                            cameraPreset = preset
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(cameraPreset == preset ? .accentColor : .secondary.opacity(0.6))
+                    }
+
+                    Spacer()
+
+                    if let selectedFeature {
+                        Text("Feature: \(selectedFeature)")
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+
+                    Text("Pen: \(activeTool.rawValue)")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+                .padding()
+            }
+        } else if appState.isLoadingProject {
+            ProgressView("Loading \(projectID)…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ContentUnavailableView(
+                "Viewer Unavailable",
+                systemImage: "cube",
+                description: Text(appState.errorMessage ?? "No geometry loaded for \(projectID).")
+            )
+        }
+    }
+
+    // MARK: - Phase 1B / 1C Extension Points
+
+    private func talkPlaceholder(projectID: String) -> some View {
+        ContentUnavailableView(
+            "Talk",
+            systemImage: "bubble.left.and.bubble.right",
+            description: Text("Phase 1B Talk & Uploads workspace for \(projectID).")
+        )
+    }
+
+    private func checksPlaceholder(projectID: String) -> some View {
+        List {
+            if let detail = appState.selectedProjectDetail {
+                Section("Release Gate") {
+                    LabeledContent("Done", value: detail.isDone ? "Yes" : "No")
+                    if let level = detail.gate?.evidenceLevel {
+                        Text(level)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(detail.openItems, id: \.self) { reason in
+                        Text(reason)
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(runner.isRunning ? "Running..." : "Run all") {
-                        Task {
-                            await runner.runAll()
+                if let checks = detail.checks?.checks, !checks.isEmpty {
+                    Section("Checks (\(checks.count))") {
+                        ForEach(checks) { check in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(check.label)
+                                        .font(.subheadline)
+                                    if let value = check.value {
+                                        Text(value)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Text(check.status)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(checkColor(check.status))
+                            }
                         }
                     }
-                    .disabled(runner.isRunning)
-                    .accessibilityIdentifier("run-all")
                 }
+            } else {
+                Text("Phase 1C Checks & Make workspace for \(projectID).")
+                    .foregroundStyle(.secondary)
             }
-            .sheet(isPresented: $showSettings, onDismiss: {
-                runner.configureEngine(url: engineURL)
-            }) {
-                ServerSheet(url: $engineURL)
-            }
-            .task {
-                runner.configureEngine(url: engineURL)
-                runner.loadSavedReports()
-                if ProcessInfo.processInfo.arguments.contains("-probe-smoke") && !didRunSmoke {
-                    didRunSmoke = true
-                    await runner.runAll(onlyLogic: true)
-                }
-            }
+        }
+    }
+
+    private func outputsPlaceholder(projectID: String) -> some View {
+        ContentUnavailableView(
+            "Outputs",
+            systemImage: "doc.zipper",
+            description: Text("Phase 1C head outputs & ShareLink workspace for \(projectID).")
+        )
+    }
+
+    private func checkColor(_ status: String) -> Color {
+        switch status.uppercased() {
+        case "PASS":
+            return .green
+        case "FAIL":
+            return .red
+        case "WARN":
+            return .orange
+        default:
+            return .secondary
         }
     }
 }
 
-struct StatusBadge: View {
-    let status: ExperimentStatus?
+private struct ProjectSidebarRow: View {
+    let project: ProjectSummary
 
     var body: some View {
-        Text(label)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(project.name)
+                    .font(.headline)
+                Spacer()
+                if let head = project.head {
+                    Text("r\(String(format: "%02d", head))")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 8) {
+                if let purpose = project.purpose {
+                    Text(purpose)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let checks = project.checks {
+                    Text("\(checks.pass)P · \(checks.warn)W · \(checks.fail)F")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(checks.fail > 0 ? .red : .secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct DesignViewerRepresentable: UIViewRepresentable {
+    let design: DecodedDesignView
+    @Binding var cameraPreset: NamedCameraView
+    @Binding var selectedFeature: String?
+    @Binding var activeTool: PenPointerTool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(selectedFeature: $selectedFeature, activeTool: $activeTool)
     }
 
-    private var label: String {
-        status?.rawValue ?? "pending"
+    func makeUIView(context: Context) -> DesignViewer {
+        let viewer = DesignViewer(frame: .zero)
+        viewer.load(design: design)
+        viewer.setNamedView(cameraPreset)
+        context.coordinator.loadedProjectID = design.projectID
+        context.coordinator.lastCameraPreset = cameraPreset
+        context.coordinator.attachPen(to: viewer)
+        return viewer
     }
 
-    private var color: Color {
-        switch status {
-        case .pass:
-            return .green
-        case .fail:
-            return .red
-        case .skipped:
-            return .orange
-        case nil:
-            return .secondary
+    func updateUIView(_ uiView: DesignViewer, context: Context) {
+        if context.coordinator.loadedProjectID != design.projectID {
+            uiView.load(design: design)
+            context.coordinator.loadedProjectID = design.projectID
+        }
+        if context.coordinator.lastCameraPreset != cameraPreset {
+            uiView.setNamedView(cameraPreset)
+            context.coordinator.lastCameraPreset = cameraPreset
+        }
+    }
+
+    @MainActor
+    final class Coordinator {
+        var loadedProjectID: String?
+        var lastCameraPreset: NamedCameraView?
+        private let penPointer = PenPointer()
+        private var selectedFeature: Binding<String?>
+        private var activeTool: Binding<PenPointerTool>
+
+        init(selectedFeature: Binding<String?>, activeTool: Binding<PenPointerTool>) {
+            self.selectedFeature = selectedFeature
+            self.activeTool = activeTool
+        }
+
+        func attachPen(to viewer: DesignViewer) {
+            penPointer.onStateChanged = { [weak self] metrics in
+                guard let self else { return }
+                if self.selectedFeature.wrappedValue != metrics.selectedFeature {
+                    self.selectedFeature.wrappedValue = metrics.selectedFeature
+                }
+                if self.activeTool.wrappedValue != metrics.currentTool {
+                    self.activeTool.wrappedValue = metrics.currentTool
+                }
+            }
+            penPointer.attach(to: viewer)
         }
     }
 }

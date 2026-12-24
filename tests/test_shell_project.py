@@ -50,7 +50,7 @@ class ShellProject(unittest.TestCase):
         smoke = SHELL / "FormShellUITests" / "Smoke.swift"
         self.assertTrue(smoke.is_file(), "shell/FormShellUITests/Smoke.swift is missing")
         smoke_text = smoke.read_text(encoding="utf-8")
-        self.assertIn("-probe-smoke", smoke_text)
+        self.assertIn("-ui-smoke", smoke_text)
         self.assertIn("XCUIApplication", smoke_text)
 
     def test_the_team_is_filled_in(self):
