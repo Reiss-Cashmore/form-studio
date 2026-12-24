@@ -1,6 +1,7 @@
 // Stage inspectors. Each answers one question about the design.
 import { S, A, h, api, P, fmt, trim, dur, ago, toast, head, spec, values, hasDraft } from './core.js';
 import { thumbnail } from './viewer.js';
+import { headOutputFiles, outputFormat, outputHref, outputName, fmtBytes } from './outputs.js';
 
 const $ = id => document.getElementById(id);
 const pad = n => 'r' + String(n).padStart(2, '0');
@@ -405,20 +406,28 @@ async function drawLayer() {
 
 // ── 05 release ─────────────────────────────────────────────
 // The head's delivered files under outputs/ (GET …/outputs; AGENTS.md rule 9): what a person takes away, whole paths.
+// The list excludes outputs/history/ and keyed caches even if a response ever carried them (isHeadOutput in outputs.js).
 function outputsSection() {
   const n = S.data.project.head, pid = S.pid;
   const cap = h('div.cap', null, h('span', null, `Files to take away for ${pad(n)}`), h('span', null, 'outputs/'));
   const sec = h('section', { id: 'outputs' }, cap, h('p.fine', null, 'Reading the outputs folder…'));
   P('/outputs').then(r => {
     if (S.pid !== pid || !S.data || S.data.project.head !== n) return;         // the design changed under us
-    sec.replaceChildren(cap, files(r.files));
-  }).catch(e => sec.replaceChildren(cap, h('p.fine', null, e.message)));
+    if (r && r.revision != null && +r.revision !== +n) return;
+    sec.replaceChildren(cap, outputsList(headOutputFiles(r), pid));
+  }).catch(e => sec.replaceChildren(cap, h('div.err', null, h('b', null, 'Could not read outputs'), e.message)));
   return sec;
 }
-function files(list) {
-  if (!list || !list.length) return h('p.fine', null, 'No files for this revision yet: run the pipeline (exports, checks, slice) first.');
-  return list.map(f => h('div.row', null, h('span.k', null, f.file, h('small', null, `${f.kind || ''}${f.bytes != null ? ` · ${(f.bytes / 1024).toFixed(0)} kB` : ''}`)),
-    h('a.btn.quiet', { href: f.url }, 'Download')));
+function outputsList(list, pid) {
+  if (!list.length) return h('p.fine.outputs-empty', null, 'No head outputs yet — run the pipeline to generate files.');
+  return h('div.outputs', null, list.map(f => {
+    const name = outputName(f), fmt = outputFormat(name), size = fmtBytes(f.bytes);
+    return h('div.out-row', { 'data-file': name },
+      h('div.out-main', null,
+        h('span.out-name', { title: name }, name),
+        h('span.out-meta', null, h('span.badge', null, fmt), size ? h('span.out-size', null, size) : null, f.kind ? h('span.out-kind', null, f.kind) : null)),
+      h('a.btn.quiet', { href: outputHref(pid, f), download: name, title: `Download ${name}` }, 'Download'));
+  }));
 }
 
 function release(viewer) {
