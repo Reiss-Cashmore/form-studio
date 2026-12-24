@@ -64,6 +64,23 @@ struct TLSCertificateSummary: Codable, Equatable, Sendable {
     let isAnchor: Bool?
 }
 
+/// Diagnostic summary of network, TLS, and recent log lines.
+struct ReportDiagnostics: Codable, Equatable, Sendable {
+    let logTail: [String]
+    let lastTLSFailure: String?
+    let protocolsSeen: [String]
+    let addressesSeen: [String]
+    let caddyRootTrusted: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case logTail = "log_tail"
+        case lastTLSFailure = "last_tls_failure"
+        case protocolsSeen = "protocols_seen"
+        case addressesSeen = "addresses_seen"
+        case caddyRootTrusted = "caddy_root_trusted"
+    }
+}
+
 /// Process-wide, thread-safe logger backed by an in-memory ring, `os.Logger`, and a per-launch log file.
 final class ProbeLog: @unchecked Sendable {
     static let shared = ProbeLog()

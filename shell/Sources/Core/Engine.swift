@@ -17,7 +17,7 @@ struct EngineDownload {
     let response: HTTPURLResponse
 }
 
-/// Contract between the probe harness / native client and the Form Studio engine (implemented in unit A1).
+/// Contract between the native client and the Form Studio engine.
 protocol Engine {
     var baseURL: URL { get }
     var bearerToken: String? { get }
@@ -31,8 +31,6 @@ protocol Engine {
         headers: [String: String]
     ) async throws -> EngineResponse
     func download(_ path: String) async throws -> EngineDownload
-    @discardableResult
-    func postProbe(_ report: Report, name: String) async throws -> EngineResponse
     func listProjects() async throws -> [JSONValue]
 }
 
@@ -322,18 +320,6 @@ final class FormEngine: Engine {
         )
     }
 
-    @discardableResult
-    func postProbe(_ report: Report, name: String) async throws -> EngineResponse {
-        let safeName = Self.sanitizedProbeName(name)
-        let data = try report.jsonData(prettyPrinted: false)
-        return try await rawRequest(
-            "/api/probe/\(safeName)",
-            method: "POST",
-            body: data,
-            headers: ["Content-Type": "application/json"]
-        )
-    }
-
     func listProjects() async throws -> [JSONValue] {
         let decoded: JSONValue = try await request("/api/studio")
         switch decoded {
@@ -365,14 +351,6 @@ final class FormEngine: Engine {
             throw FormEngineError.invalidURL(path)
         }
         return url
-    }
-
-    private static func sanitizedProbeName(_ raw: String) -> String {
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        let mapped = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
-        let cleaned = String(mapped).trimmingCharacters(in: CharacterSet(charactersIn: "-_"))
-        let limited = String(cleaned.prefix(40))
-        return limited.isEmpty ? "probe" : limited
     }
 
     static func redactedURLString(_ url: URL) -> String {

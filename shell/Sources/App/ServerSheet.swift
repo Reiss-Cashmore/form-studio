@@ -35,7 +35,7 @@ struct ServerSheet: View {
                 } header: {
                     Text("Credentials")
                 } footer: {
-                    Text("Token or pairing link credentials used by the probe experiments.")
+                    Text("Token or pairing link credentials for this Form Studio engine.")
                 }
             }
             .navigationTitle("Server")
