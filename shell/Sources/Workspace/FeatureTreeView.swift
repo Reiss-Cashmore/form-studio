@@ -12,8 +12,33 @@ struct FeatureTreeView: View {
     @State private var featureDisplayLimit = 50
     @State private var showParameters = false
     @State private var actionFeatureItem: FeatureRowItem?
+    @State private var sketchFeatureItem: FeatureRowItem?
 
     private static let pageSize = 50
+
+    private var featureKindMap: [String: String] {
+        guard let features = projectDetail?.project?.features else { return [:] }
+        var map: [String: String] = [:]
+        for entry in features {
+            guard case .object(let dict) = entry else { continue }
+            let kind: String?
+            if case .string(let k)? = dict["kind"] {
+                kind = k
+            } else if case .string(let t)? = dict["type"] {
+                kind = t
+            } else {
+                kind = nil
+            }
+            guard let kind, !kind.isEmpty else { continue }
+            if case .string(let id)? = dict["id"], !id.isEmpty {
+                map[id] = kind
+            }
+            if case .string(let name)? = dict["name"], !name.isEmpty {
+                map[name] = kind
+            }
+        }
+        return map
+    }
 
     private var suppressedFeatureIDs: Set<String> {
         guard let features = projectDetail?.project?.features else { return [] }
@@ -34,11 +59,13 @@ struct FeatureTreeView: View {
 
     private var featureItems: [FeatureRowItem] {
         let suppressed = suppressedFeatureIDs
+        let kindMap = featureKindMap
         if let features = designView?.features, !features.isEmpty {
             return features.enumerated().map { idx, mesh in
                 FeatureRowItem(
                     id: "\(idx)-\(mesh.feature)",
                     name: mesh.feature,
+                    kind: kindMap[mesh.feature],
                     part: mesh.part,
                     triangleCount: mesh.triangleCount,
                     vertexCount: mesh.vertexCount,
@@ -54,6 +81,7 @@ struct FeatureTreeView: View {
                 return FeatureRowItem(
                     id: "\(idx)-\(name)",
                     name: name,
+                    kind: kindMap[name],
                     part: nil,
                     triangleCount: nil,
                     vertexCount: nil,
@@ -68,9 +96,16 @@ struct FeatureTreeView: View {
                 } else {
                     name = "feature_\(idx)"
                 }
+                let kind: String?
+                if case .string(let k)? = dict["kind"] {
+                    kind = k
+                } else {
+                    kind = kindMap[name]
+                }
                 return FeatureRowItem(
                     id: "\(idx)-\(name)",
                     name: name,
+                    kind: kind,
                     part: nil,
                     triangleCount: nil,
                     vertexCount: nil,
@@ -125,6 +160,9 @@ struct FeatureTreeView: View {
                                 item: item,
                                 isSelected: selectedFeature == item.name,
                                 isHovered: hoveredFeature == item.name,
+                                onViewSketch: item.isSketchBased && !appState.isSmokeMode
+                                    ? { sketchFeatureItem = item }
+                                    : nil,
                                 onActions: projectDetail?.project?.head != nil && !appState.isSmokeMode
                                     ? { actionFeatureItem = item }
                                     : nil
@@ -139,6 +177,13 @@ struct FeatureTreeView: View {
                                 }
                             }
                             .contextMenu {
+                                if item.isSketchBased, !appState.isSmokeMode {
+                                    Button {
+                                        sketchFeatureItem = item
+                                    } label: {
+                                        Label("View Sketch", systemImage: "square.on.pencil")
+                                    }
+                                }
                                 if projectDetail?.project?.head != nil, !appState.isSmokeMode {
                                     Button {
                                         actionFeatureItem = item
@@ -206,6 +251,21 @@ struct FeatureTreeView: View {
                     }
                 }
             }
+            .sheet(item: $sketchFeatureItem) { item in
+                NavigationStack {
+                    SketchPreviewView(
+                        appState: appState,
+                        projectID: projectID,
+                        featureID: item.name
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { sketchFeatureItem = nil }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
+            }
         }
     }
 }
@@ -213,16 +273,26 @@ struct FeatureTreeView: View {
 private struct FeatureRowItem: Identifiable {
     let id: String
     let name: String
+    let kind: String?
     let part: String?
     let triangleCount: Int?
     let vertexCount: Int?
     let isSuppressed: Bool
+
+    var isSketchBased: Bool {
+        if let kind {
+            return PencilHitInfo.sketchKinds.contains(kind.lowercased())
+        }
+        let lower = name.lowercased()
+        return PencilHitInfo.sketchKinds.contains { lower == $0 || lower.hasPrefix($0 + "_") }
+    }
 }
 
 private struct FeatureTreeRow: View {
     let item: FeatureRowItem
     let isSelected: Bool
     let isHovered: Bool
+    let onViewSketch: (() -> Void)?
     let onActions: (() -> Void)?
 
     var body: some View {
@@ -248,6 +318,17 @@ private struct FeatureTreeRow: View {
             }
 
             Spacer(minLength: 4)
+
+            if let onViewSketch {
+                Button(action: onViewSketch) {
+                    Image(systemName: "square.on.pencil")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("View Sketch")
+                .accessibilityIdentifier("feature-sketch-\(item.name)")
+            }
 
             if let onActions {
                 Button(action: onActions) {

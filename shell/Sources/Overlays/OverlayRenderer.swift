@@ -236,7 +236,7 @@ enum OverlayRenderer {
             material.shaderModifiers = [.surface: surfaceShaderModifier]
             geometry.materials = [material]
 
-            for child in rootNode.childNodes where child.name != overlayNodeName {
+            for child in rootNode.childNodes where !isPreservedOverlaySibling(child) {
                 child.isHidden = true
             }
 
@@ -260,10 +260,17 @@ enum OverlayRenderer {
         for child in rootNode.childNodes {
             if child.name == overlayNodeName {
                 child.removeFromParentNode()
-            } else {
+            } else if !isPreservedOverlaySibling(child) {
                 child.isHidden = false
             }
         }
+    }
+
+    private static func isPreservedOverlaySibling(_ node: SCNNode) -> Bool {
+        guard let name = node.name else { return false }
+        return name == overlayNodeName
+            || name == MeasureOverlayBuilder.overlayNodeName
+            || name == "gizmo.root"
     }
 
     private static func makeNormalSource(positions: [SIMD3<Float>], indices: [UInt32]) -> SCNGeometrySource {

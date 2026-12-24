@@ -2,13 +2,50 @@
 import QuartzCore
 import UIKit
 
-enum PenPointerTool: String, Sendable {
+enum PenPointerTool: String, CaseIterable, Identifiable, Sendable {
     case select
     case orbit
+    case measure
+    case feature
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .select:
+            return "Select"
+        case .orbit:
+            return "Orbit"
+        case .measure:
+            return "Measure"
+        case .feature:
+            return "Feature"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .select:
+            return "pencil.tip"
+        case .orbit:
+            return "rotate.3d"
+        case .measure:
+            return "ruler"
+        case .feature:
+            return "wand.and.stars"
+        }
+    }
 
     mutating func toggle() {
         self = (self == .select) ? .orbit : .select
     }
+}
+
+struct PencilSqueezeState: Equatable, Sendable {
+    var isVisible: Bool = false
+    var isHeld: Bool = false
+    var anchor: CGPoint? = nil
+    var hoverLocation: CGPoint? = nil
 }
 
 struct PenPointerMetrics: Sendable {
@@ -30,21 +67,25 @@ struct PenPointerMetrics: Sendable {
     let prefersPencilOnlyDrawing: Bool
 }
 
-/// Pen-as-pointer controller for `DesignViewer` (D10: hover highlight, pencil tap select, pan orbit, squeeze/double-tap tool switch).
+/// Pen-as-pointer controller for `DesignViewer` (hover highlight, unified `.pencil` tap dispatch,
+/// finger-always-orbits vs pencil-pan/gizmo arbitration, and Pencil Pro squeeze/double-tap tool switch).
 @MainActor
-final class PenPointer: NSObject, UIPencilInteractionDelegate {
+final class PenPointer: NSObject, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
     private static let maxLatencySamples = 500
 
     private weak var viewer: DesignViewer?
     private var hoverRecognizer: UIHoverGestureRecognizer?
     private var tapRecognizer: UITapGestureRecognizer?
-    private var panRecognizer: UIPanGestureRecognizer?
+    private var fingerPanRecognizer: UIPanGestureRecognizer?
+    private var pencilPanRecognizer: UIPanGestureRecognizer?
     private var pencilInteraction: UIPencilInteraction?
     private var displayLink: CADisplayLink?
 
     private(set) var currentTool: PenPointerTool = .select
     private(set) var selectedFeature: String?
     private(set) var hoveredFeature: String?
+    private(set) var lastHoverLocation: CGPoint?
+    private(set) var squeezeState = PencilSqueezeState()
 
     private var hoverCount = 0
     private var tapCount = 0
@@ -62,6 +103,11 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
     private var hoverLatenciesMs: [Double] = []
 
     var onStateChanged: ((PenPointerMetrics) -> Void)?
+    var onHoverHit: ((DesignHitResult?, CGPoint?) -> Void)?
+    var onPencilTap: ((CGPoint, DesignHitResult?) -> Void)?
+    var onMeasureTap: ((CGPoint, DesignHitResult?) -> Void)?
+    var onSqueezeStateChanged: ((PencilSqueezeState) -> Void)?
+    var shouldYieldToGizmo: ((CGPoint) -> Bool)?
 
     func attach(to viewer: DesignViewer) {
         detach()
@@ -79,13 +125,18 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         scnView.addGestureRecognizer(tap)
         tapRecognizer = tap
 
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleOrbitPan(_:)))
-        pan.allowedTouchTypes = [
-            NSNumber(value: UITouch.TouchType.direct.rawValue),
-            NSNumber(value: UITouch.TouchType.pencil.rawValue)
-        ]
-        scnView.addGestureRecognizer(pan)
-        panRecognizer = pan
+        let fingerPan = UIPanGestureRecognizer(target: self, action: #selector(handleOrbitPan(_:)))
+        fingerPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        fingerPan.delegate = self
+        scnView.addGestureRecognizer(fingerPan)
+        fingerPanRecognizer = fingerPan
+
+        let pencilPan = UIPanGestureRecognizer(target: self, action: #selector(handleOrbitPan(_:)))
+        pencilPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        pencilPan.maximumNumberOfTouches = 1
+        pencilPan.delegate = self
+        scnView.addGestureRecognizer(pencilPan)
+        pencilPanRecognizer = pencilPan
 
         let interaction = UIPencilInteraction()
         interaction.delegate = self
@@ -118,6 +169,13 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         ProbeLog.shared.log("pen-pointer", "Tool synced via UI -> \(currentTool.rawValue)")
     }
 
+    func dismissSqueezePalette() {
+        guard squeezeState.isVisible || squeezeState.isHeld else { return }
+        squeezeState.isHeld = false
+        squeezeState.isVisible = false
+        onSqueezeStateChanged?(squeezeState)
+    }
+
     func detach() {
         displayLink?.invalidate()
         displayLink = nil
@@ -125,14 +183,18 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         if let scnView = viewer?.scnView {
             if let hoverRecognizer { scnView.removeGestureRecognizer(hoverRecognizer) }
             if let tapRecognizer { scnView.removeGestureRecognizer(tapRecognizer) }
-            if let panRecognizer { scnView.removeGestureRecognizer(panRecognizer) }
+            if let fingerPanRecognizer { scnView.removeGestureRecognizer(fingerPanRecognizer) }
+            if let pencilPanRecognizer { scnView.removeGestureRecognizer(pencilPanRecognizer) }
             if let pencilInteraction { scnView.removeInteraction(pencilInteraction) }
         }
         viewer?.builtInOrbitEnabled = true
         hoverRecognizer = nil
         tapRecognizer = nil
-        panRecognizer = nil
+        fingerPanRecognizer = nil
+        pencilPanRecognizer = nil
         pencilInteraction = nil
+        lastHoverLocation = nil
+        squeezeState = PencilSqueezeState()
         viewer = nil
     }
 
@@ -162,6 +224,40 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         )
     }
 
+    // MARK: - UIGestureRecognizerDelegate
+
+    nonisolated func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        MainActor.assumeIsolated {
+            if gestureRecognizer === pencilPanRecognizer {
+                guard currentTool == .orbit else { return false }
+                if let viewer, let shouldYieldToGizmo {
+                    let point = gestureRecognizer.location(in: viewer.scnView)
+                    if shouldYieldToGizmo(point) {
+                        return false
+                    }
+                }
+                return true
+            }
+            return true
+        }
+    }
+
+    nonisolated func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        MainActor.assumeIsolated {
+            // Finger pan (.direct) always stays independent so the user can orbit while dragging a gizmo with Pencil.
+            if gestureRecognizer === fingerPanRecognizer,
+               let otherPan = otherGestureRecognizer as? UIPanGestureRecognizer,
+               otherPan !== pencilPanRecognizer {
+                let pencilRaw = NSNumber(value: UITouch.TouchType.pencil.rawValue)
+                return otherPan.allowedTouchTypes.contains(pencilRaw)
+            }
+            return false
+        }
+    }
+
     // MARK: - Gesture Handlers
 
     @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
@@ -178,9 +274,16 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         case .began, .changed:
             hoverCount += 1
             let point = recognizer.location(in: viewer.scnView)
+            lastHoverLocation = point
+            if squeezeState.isVisible {
+                squeezeState.hoverLocation = point
+                onSqueezeStateChanged?(squeezeState)
+            }
             let hit = viewer.hitTestFeature(at: point)
             hoveredFeature = hit?.feature
-            if let hoveredFeature {
+            if let onHoverHit {
+                onHoverHit(hit, point)
+            } else if let hoveredFeature {
                 viewer.highlight(feature: hoveredFeature, color: .systemOrange)
             } else {
                 viewer.highlight(feature: selectedFeature, color: .systemBlue)
@@ -189,7 +292,16 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
             notifyStateChanged()
         case .ended, .cancelled:
             hoveredFeature = nil
-            viewer.highlight(feature: selectedFeature, color: .systemBlue)
+            lastHoverLocation = nil
+            if squeezeState.isVisible {
+                squeezeState.hoverLocation = nil
+                onSqueezeStateChanged?(squeezeState)
+            }
+            if let onHoverHit {
+                onHoverHit(nil, nil)
+            } else {
+                viewer.highlight(feature: selectedFeature, color: .systemBlue)
+            }
             notifyStateChanged()
         default:
             break
@@ -200,17 +312,28 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         guard let viewer, recognizer.state == .ended else { return }
         tapCount += 1
         let point = recognizer.location(in: viewer.scnView)
-        if let hit = viewer.hitTestFeature(at: point) {
-            selectedFeature = hit.feature
-            viewer.highlight(feature: hit.feature, color: .systemBlue)
-            ProbeLog.shared.log(
-                "pen-pointer",
-                "Pencil tap selected feature=\(hit.feature) face=\(hit.faceIndex)"
-            )
-        } else {
-            selectedFeature = nil
-            viewer.highlight(feature: nil)
-            ProbeLog.shared.log("pen-pointer", "Pencil tap missed mesh")
+        let hit = viewer.hitTestFeature(at: point)
+
+        switch currentTool {
+        case .select, .feature:
+            if let onPencilTap {
+                onPencilTap(point, hit)
+            } else if let hit {
+                selectedFeature = hit.feature
+                viewer.highlight(feature: hit.feature, color: .systemBlue)
+                ProbeLog.shared.log(
+                    "pen-pointer",
+                    "Pencil tap selected feature=\(hit.feature) face=\(hit.faceIndex)"
+                )
+            } else {
+                selectedFeature = nil
+                viewer.highlight(feature: nil)
+                ProbeLog.shared.log("pen-pointer", "Pencil tap missed mesh")
+            }
+        case .measure:
+            onMeasureTap?(point, hit)
+        case .orbit:
+            ProbeLog.shared.log("pen-pointer", "Pencil tap ignored in orbit mode")
         }
         notifyStateChanged()
     }
@@ -258,22 +381,61 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
 
     // MARK: - UIPencilInteractionDelegate
 
-    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
-        doubleTapCount += 1
-        switchTool(source: "double_tap_legacy")
+    nonisolated func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        MainActor.assumeIsolated {
+            doubleTapCount += 1
+            switchTool(source: "double_tap_legacy")
+        }
     }
 
     @available(iOS 17.5, *)
-    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
-        doubleTapCount += 1
-        switchTool(source: "double_tap")
+    nonisolated func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        MainActor.assumeIsolated {
+            doubleTapCount += 1
+            switchTool(source: "double_tap")
+        }
     }
 
     @available(iOS 17.5, *)
-    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
-        guard squeeze.phase == .ended else { return }
-        squeezeCount += 1
-        switchTool(source: "squeeze")
+    nonisolated func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        MainActor.assumeIsolated {
+            handleSqueezePhase(squeeze.phase)
+        }
+    }
+
+    @available(iOS 17.5, *)
+    private func handleSqueezePhase(_ phase: UIPencilInteraction.Squeeze.Phase) {
+        switch phase {
+        case .began:
+            squeezeState = PencilSqueezeState(
+                isVisible: true,
+                isHeld: true,
+                anchor: lastHoverLocation,
+                hoverLocation: lastHoverLocation
+            )
+            onSqueezeStateChanged?(squeezeState)
+        case .changed:
+            if !squeezeState.isVisible {
+                squeezeState.anchor = lastHoverLocation
+            }
+            squeezeState.isVisible = true
+            squeezeState.isHeld = true
+            squeezeState.hoverLocation = lastHoverLocation
+            onSqueezeStateChanged?(squeezeState)
+        case .ended:
+            squeezeCount += 1
+            squeezeState.isHeld = false
+            squeezeState.hoverLocation = lastHoverLocation
+            onSqueezeStateChanged?(squeezeState)
+            ProbeLog.shared.log("pen-pointer", "Pencil squeeze ended -> radial tool palette")
+            notifyStateChanged()
+        case .cancelled:
+            squeezeState.isHeld = false
+            squeezeState.isVisible = false
+            onSqueezeStateChanged?(squeezeState)
+        @unknown default:
+            break
+        }
     }
 
     private func switchTool(source: String) {

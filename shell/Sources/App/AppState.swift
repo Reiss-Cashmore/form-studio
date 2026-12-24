@@ -82,7 +82,7 @@ final class AppState: ObservableObject {
             async let detailTask: ProjectDetail = engine.request("/api/projects/\(id)")
             async let viewResult: DecodedDesignView? = {
                 do {
-                    return try await DesignViewLoader.load(projectID: id, engine: engine)
+                    return try await DesignViewLoader.load(projectID: id, engine: engine, pick: true)
                 } catch {
                     ProbeLog.shared.log("project", "View load \(id) failed: \(error.localizedDescription)")
                     return nil
@@ -96,6 +96,21 @@ final class AppState: ObservableObject {
             guard selectedProjectID == id else { return }
             errorMessage = error.localizedDescription
             ProbeLog.shared.log("project", "Load \(id) failed: \(error.localizedDescription)")
+        }
+    }
+
+    func reloadSelectedProject() async {
+        guard let id = selectedProjectID, !isSmokeMode else { return }
+        await loadProject(id: id)
+        if !isLoadingStudio {
+            do {
+                let snapshot: StudioSnapshot = try await engine.request("/api/studio")
+                if selectedProjectID == id || selectedProjectID == nil {
+                    studio = snapshot
+                }
+            } catch {
+                ProbeLog.shared.log("studio", "Background studio refresh failed: \(error.localizedDescription)")
+            }
         }
     }
 }
