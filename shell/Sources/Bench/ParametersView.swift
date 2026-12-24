@@ -815,10 +815,10 @@ private struct BenchParameterRowView: View {
             (isRefused ? Color.red : (isChanged ? Color.orange : Color.clear)).opacity(isChanged || isRefused ? 0.08 : 0),
             in: RoundedRectangle(cornerRadius: 8)
         )
-        .overlay(
+        .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(isRefused ? Color.red.opacity(0.6) : Color.clear, lineWidth: 1)
-        )
+        }
     }
 
     private var unitSuffix: String {

@@ -749,7 +749,7 @@ private struct BenchJobProgressView: View {
             }
         }
         .padding(8)
-        .background(Color.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        .background(HierarchicalShapeStyle.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -960,7 +960,7 @@ private struct BenchStudyDetailSheet: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(HierarchicalShapeStyle.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         }
     }
 
@@ -1053,7 +1053,7 @@ private struct BenchStudyDetailSheet: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(HierarchicalShapeStyle.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         }
     }
 
@@ -1131,7 +1131,7 @@ private struct BenchStudyDetailSheet: View {
                 return name
             }
             if case .object(let dict) = file {
-                return BenchJSON.string(dict["file"]) ?? BenchJSON.string(dict["name"]) ?? dict.displayText
+                return BenchJSON.string(dict["file"]) ?? BenchJSON.string(dict["name"]) ?? file.displayText
             }
             return nil
         }

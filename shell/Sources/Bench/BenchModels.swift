@@ -808,6 +808,9 @@ enum BenchJSON {
 
 // MARK: - HTTP (the engine, with the refusal read in full)
 
+/// On the main actor like the views that call it, so the engine reference (`any Engine`, not `Sendable`) never
+/// crosses an actor boundary on the way in; the network wait happens inside the engine's own async call.
+@MainActor
 enum BenchHTTP {
     /// POSTs a JSON body and returns the status with the whole answer, so a refusal is read as the server wrote it.
     static func post<Body: Encodable>(_ engine: any Engine, path: String, body: Body) async throws -> (statusCode: Int, data: Data) {
