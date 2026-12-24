@@ -92,7 +92,7 @@ struct ViewerContainerView: UIViewRepresentable {
         let viewer = DesignViewer(frame: .zero)
         let coordinator = context.coordinator
         coordinator.load(design: design, into: viewer, preserveCamera: false)
-        coordinator.syncPickingMetadata(design: design, viewer: viewer)
+        coordinator.schedulePickingMetadata(design: design, viewer: viewer)
         coordinator.applyCamera(cameraTrigger, to: viewer)
         coordinator.syncSelection(selectedFeature, to: viewer)
         coordinator.syncOverlay(overlayPayload, to: viewer)
@@ -123,27 +123,47 @@ struct ViewerContainerView: UIViewRepresentable {
 
         let reloaded = coordinator.loadIfNeeded(design: design, into: uiView)
         if reloaded {
-            coordinator.syncPickingMetadata(design: design, viewer: uiView)
+            coordinator.schedulePickingMetadata(design: design, viewer: uiView)
         }
-        coordinator.syncDraftIfNeeded(
+        let draftTransition = coordinator.syncDraftIfNeeded(
             data: draftPreviewData,
             sequence: draftPreviewSequence,
+            design: design,
             to: uiView
         )
         coordinator.applyCameraIfNeeded(cameraTrigger, to: uiView)
         coordinator.syncSelection(selectedFeature, to: uiView)
-        coordinator.syncOverlay(overlayPayload, to: uiView, forceReapply: reloaded)
+        coordinator.syncOverlay(
+            overlayPayload,
+            to: uiView,
+            forceReapply: reloaded || draftTransition != .none
+        )
         coordinator.syncTool(activeTool)
-        coordinator.syncGizmoTarget(design: design, isActive: isGizmoActive, to: uiView, force: reloaded)
-        coordinator.syncMeasureOverlay(points: measureController.points, to: uiView, force: reloaded)
+        coordinator.syncGizmoTarget(
+            design: design,
+            isActive: isGizmoActive,
+            to: uiView,
+            force: reloaded || draftTransition == .restoredCommitted
+        )
+        coordinator.syncMeasureOverlay(
+            points: measureController.points,
+            to: uiView,
+            force: reloaded || draftTransition != .none
+        )
     }
 
     static func dismantleUIView(_ uiView: DesignViewer, coordinator: Coordinator) {
-        coordinator.detachControllers()
+        coordinator.detachControllers(from: uiView)
     }
 
     @MainActor
     final class Coordinator {
+        enum DraftTransition {
+            case none
+            case enteredDraft
+            case restoredCommitted
+        }
+
         private struct OverlayIdentity: Equatable {
             let id: String
             let vertexCount: Int?
@@ -175,6 +195,10 @@ struct ViewerContainerView: UIViewRepresentable {
         private var lastMeasurePoints: [MeasurePoint] = []
         private var pickedMeshIndex: Int?
         private var lastPickedPartID: String?
+
+        private var pickingSyncGeneration: UInt64 = 0
+        private var toolSyncGeneration: UInt64 = 0
+        private var gizmoSyncGeneration: UInt64 = 0
 
         private let penPointer = PenPointer()
         private(set) var engine: Engine
@@ -273,19 +297,46 @@ struct ViewerContainerView: UIViewRepresentable {
             return true
         }
 
-        func syncPickingMetadata(design: DecodedDesignView, viewer: DesignViewer) {
+        func schedulePickingMetadata(design: DecodedDesignView, viewer: DesignViewer) {
             let picking = viewer.assembledPickingPayload(for: design)
             let faceIDs = design.features.map(\.faceIDs)
-            pickerController?.update(picking: picking, faceIDs: faceIDs)
+            schedulePickingUpdate(picking: picking, faceIDs: faceIDs)
         }
 
-        func syncDraftIfNeeded(data: Data?, sequence: Int, to viewer: DesignViewer) {
-            guard lastDraftSequence != sequence else { return }
+        private func schedulePickingUpdate(picking: PencilPickingPayload?, faceIDs: [[UInt32]?]) {
+            pickingSyncGeneration &+= 1
+            let gen = pickingSyncGeneration
+            Task { @MainActor [weak self] in
+                guard let self, self.pickingSyncGeneration == gen else { return }
+                self.pickerController?.update(picking: picking, faceIDs: faceIDs)
+            }
+        }
+
+        func syncDraftIfNeeded(
+            data: Data?,
+            sequence: Int,
+            design: DecodedDesignView,
+            to viewer: DesignViewer
+        ) -> DraftTransition {
+            guard lastDraftSequence != sequence else { return .none }
             lastDraftSequence = sequence
             if let data {
-                viewer.loadDraftViewData(data)
+                guard viewer.loadDraftViewData(data) else {
+                    return .none
+                }
+                lastAppliedOverlay = nil
+                lastGizmoTargetKey = nil
+                scheduleClearGizmoTarget()
+                schedulePickingUpdate(picking: nil, faceIDs: [])
+                return .enteredDraft
             } else {
+                let wasDraft = viewer.isShowingDraft
                 viewer.restoreCommittedView()
+                guard wasDraft else { return .none }
+                lastAppliedOverlay = nil
+                lastGizmoTargetKey = nil
+                schedulePickingMetadata(design: viewer.committedDesign ?? design, viewer: viewer)
+                return .restoredCommitted
             }
         }
 
@@ -302,9 +353,6 @@ struct ViewerContainerView: UIViewRepresentable {
             } else if lastAppliedOverlay != nil {
                 lastAppliedOverlay = nil
                 OverlayRenderer.clearOverlay(from: viewer)
-            }
-            if let gizmo = gizmoController {
-                gizmo.gizmoNode.isHidden = !gizmo.hasTarget
             }
         }
 
@@ -337,7 +385,13 @@ struct ViewerContainerView: UIViewRepresentable {
             guard lastSyncedTool != tool else { return }
             lastSyncedTool = tool
             penPointer.syncTool(tool)
-            pickerController?.setTool(PencilToolMode(penPointerTool: tool))
+            toolSyncGeneration &+= 1
+            let gen = toolSyncGeneration
+            let mode = PencilToolMode(penPointerTool: tool)
+            Task { @MainActor [weak self] in
+                guard let self, self.toolSyncGeneration == gen else { return }
+                self.pickerController?.setTool(mode)
+            }
         }
 
         func syncGizmoTarget(
@@ -351,11 +405,19 @@ struct ViewerContainerView: UIViewRepresentable {
                 return
             }
 
+            if viewer.isShowingDraft {
+                if force || lastGizmoTargetKey != nil {
+                    lastGizmoTargetKey = nil
+                    scheduleClearGizmoTarget()
+                }
+                return
+            }
+
             guard isActive else {
                 let key = GizmoTargetKey(loadID: design.loadID, isActive: false, partID: nil)
                 if force || lastGizmoTargetKey != key {
                     lastGizmoTargetKey = key
-                    gizmo.clearTarget()
+                    scheduleClearGizmoTarget()
                 }
                 return
             }
@@ -368,18 +430,20 @@ struct ViewerContainerView: UIViewRepresentable {
 
                 guard let partID = candidatePartID,
                       let part = assembly.parts.first(where: { $0.id == partID }) else {
-                    gizmo.clearTarget()
+                    scheduleClearGizmoTarget()
                     return
                 }
                 let nodes = viewer.nodes(forPart: partID)
                 let anchor = part.centerPoint ?? ((design.boundsMin + design.boundsMax) * 0.5)
                 let joint = assembly.joints.first(where: { $0.part == partID })?.toGizmoDescriptor()
-                gizmo.setTarget(
+                let label = (part.label?.isEmpty == false ? part.label : nil) ?? partID
+                scheduleSetGizmoTarget(
                     partID: partID,
-                    label: (part.label?.isEmpty == false ? part.label : nil) ?? partID,
+                    label: label,
                     nodes: nodes,
                     anchor: anchor,
-                    joint: joint
+                    joint: joint,
+                    viewer: viewer
                 )
             } else {
                 let key = GizmoTargetKey(loadID: design.loadID, isActive: true, partID: nil)
@@ -387,12 +451,47 @@ struct ViewerContainerView: UIViewRepresentable {
                 lastGizmoTargetKey = key
                 let nodes = viewer.nodes(forPart: nil)
                 let anchor = (design.boundsMin + design.boundsMax) * 0.5
-                gizmo.setTarget(
+                scheduleSetGizmoTarget(
                     partID: nil,
                     label: "Body",
                     nodes: nodes,
                     anchor: anchor,
-                    joint: nil
+                    joint: nil,
+                    viewer: viewer
+                )
+            }
+        }
+
+        private func scheduleClearGizmoTarget() {
+            gizmoSyncGeneration &+= 1
+            let gen = gizmoSyncGeneration
+            Task { @MainActor [weak self] in
+                guard let self, self.gizmoSyncGeneration == gen else { return }
+                guard let gizmo = self.gizmoController, !gizmo.isDragging, !gizmo.isCommitting else { return }
+                gizmo.clearTarget()
+            }
+        }
+
+        private func scheduleSetGizmoTarget(
+            partID: String?,
+            label: String,
+            nodes: [SCNNode],
+            anchor: SIMD3<Float>,
+            joint: GizmoJointDescriptor?,
+            viewer: DesignViewer
+        ) {
+            gizmoSyncGeneration &+= 1
+            let gen = gizmoSyncGeneration
+            Task { @MainActor [weak self, weak viewer] in
+                guard let self, self.gizmoSyncGeneration == gen else { return }
+                guard let viewer, !viewer.isShowingDraft else { return }
+                guard let gizmo = self.gizmoController, !gizmo.isDragging, !gizmo.isCommitting else { return }
+                gizmo.setTarget(
+                    partID: partID,
+                    label: label,
+                    nodes: nodes,
+                    anchor: anchor,
+                    joint: joint
                 )
             }
         }
@@ -433,7 +532,6 @@ struct ViewerContainerView: UIViewRepresentable {
 
         func attachControllers(to viewer: DesignViewer) {
             if let gizmo = gizmoController {
-                gizmo.attach(to: viewer)
                 gizmo.onCommitSuccess = { [weak self] _ in
                     Task { @MainActor [weak self] in
                         await self?.onReload?()
@@ -449,6 +547,10 @@ struct ViewerContainerView: UIViewRepresentable {
                             expectHead: self.currentHead
                         )
                     }
+                }
+                Task { @MainActor [weak gizmo, weak viewer] in
+                    guard let gizmo, let viewer else { return }
+                    gizmo.attach(to: viewer)
                 }
             }
 
@@ -484,6 +586,9 @@ struct ViewerContainerView: UIViewRepresentable {
 
             penPointer.onPencilTap = { [weak self, weak viewer] point, hit in
                 guard let self, let viewer else { return }
+                if self.gizmoController?.canBeginDrag(at: point) == true {
+                    return
+                }
                 guard let picker = self.pickerController else { return }
                 guard let hit else {
                     picker.handleTap(at: point, hit: nil)
@@ -529,6 +634,9 @@ struct ViewerContainerView: UIViewRepresentable {
 
             penPointer.onMeasureTap = { [weak self, weak viewer] point, hit in
                 guard let self, let viewer, let measure = self.measureController else { return }
+                if self.gizmoController?.canBeginDrag(at: point) == true {
+                    return
+                }
                 if let hit {
                     if let picker = self.pickerController,
                        let snap = picker.nearestEdge(to: point, project: { [weak viewer] world in
@@ -597,7 +705,11 @@ struct ViewerContainerView: UIViewRepresentable {
             penPointer.attach(to: viewer)
         }
 
-        func detachControllers() {
+        func detachControllers(from viewer: DesignViewer) {
+            pickingSyncGeneration &+= 1
+            toolSyncGeneration &+= 1
+            gizmoSyncGeneration &+= 1
+
             penPointer.onStateChanged = nil
             penPointer.onHoverHit = nil
             penPointer.onPencilTap = nil
@@ -606,9 +718,17 @@ struct ViewerContainerView: UIViewRepresentable {
             penPointer.shouldYieldToGizmo = nil
             penPointer.detach()
 
-            gizmoController?.onCommitSuccess = nil
-            gizmoController?.onDragEnded = nil
-            gizmoController?.detach()
+            if let gizmo = gizmoController {
+                gizmo.onCommitSuccess = nil
+                gizmo.onDragEnded = nil
+                let expectedView = viewer.scnView
+                Task { @MainActor [weak gizmo, weak expectedView] in
+                    guard let gizmo, let expectedView else { return }
+                    if gizmo.pencilPanRecognizer?.view === expectedView || gizmo.gizmoNode.parent != nil {
+                        gizmo.detach()
+                    }
+                }
+            }
         }
     }
 }

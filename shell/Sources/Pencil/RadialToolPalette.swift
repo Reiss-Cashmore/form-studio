@@ -116,11 +116,14 @@ struct PencilRadialToolPalette: View {
             ZStack {
                 Color.black.opacity(0.001)
                     .contentShape(Rectangle())
+                    .allowsHitTesting(!isHeld)
                     .onTapGesture {
                         onCancel()
                     }
                 ring(center: center, outer: outer, highlighted: highlighted)
+                    .allowsHitTesting(!isHeld)
                 caption(center: center, outer: outer, size: proxy.size, highlighted: highlighted)
+                    .allowsHitTesting(false)
             }
             .animation(.easeOut(duration: 0.12), value: highlighted)
             .onChange(of: isHeld) { _, held in
@@ -275,6 +278,7 @@ struct PencilToolPalettePresenter: View {
         ZStack {
             Color.black.opacity(0.001)
                 .contentShape(Rectangle())
+                .allowsHitTesting(!isHeld)
                 .onTapGesture {
                     onCancel()
                 }
@@ -287,6 +291,7 @@ struct PencilToolPalettePresenter: View {
                     onSelect: onSelect,
                     onCancel: onCancel
                 )
+                .allowsHitTesting(!isHeld)
             } else {
                 PencilCompactToolStrip(currentTool: currentTool, onSelect: onSelect, onCancel: onCancel)
                     .padding(.horizontal, 16)
@@ -294,5 +299,6 @@ struct PencilToolPalettePresenter: View {
                     .padding(.bottom, 120)
             }
         }
+        .allowsHitTesting(!isHeld)
     }
 }

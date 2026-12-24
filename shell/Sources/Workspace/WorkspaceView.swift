@@ -133,12 +133,11 @@ struct WorkspaceView: View {
             }
         }
         .sheet(item: $quickFeatureItem) { item in
-            let head = appState.selectedProjectDetail?.project?.head ?? 1
             QuickFeaturePopover(
                 appState: appState,
                 pick: item.pick,
                 projectID: projectID,
-                expectHead: head,
+                expectHead: appState.selectedProjectDetail?.project?.head,
                 onPreviewView: { data in
                     draftPreviewData = data
                     draftPreviewSequence += 1
@@ -281,6 +280,7 @@ struct WorkspaceView: View {
                         }
                     )
                 }
+                .allowsHitTesting(!squeezeState.isHeld)
             }
         }
     }

@@ -400,8 +400,8 @@ final class PencilQuickFeatureModel: ObservableObject {
     let projectID: String
     let engine: Engine
     /// The head the popover opened on; `currentHead` is asked at commit time for the one to expect.
-    let openingHead: Int
-    let currentHead: @MainActor () -> Int
+    let openingHead: Int?
+    let currentHead: @MainActor () -> Int?
 
     /// `preview.view` of a built draft, re-serialised, for the viewport's own `/view` decoder.
     let onPreviewView: (Data) -> Void
@@ -426,8 +426,8 @@ final class PencilQuickFeatureModel: ObservableObject {
         pick: PencilHitInfo,
         projectID: String,
         engine: Engine,
-        openingHead: Int,
-        currentHead: @escaping @MainActor () -> Int,
+        openingHead: Int?,
+        currentHead: @escaping @MainActor () -> Int?,
         onPreviewView: @escaping (Data) -> Void = { _ in },
         onPreviewDiscarded: @escaping () -> Void = {}
     ) {
@@ -447,8 +447,12 @@ final class PencilQuickFeatureModel: ObservableObject {
         phase == .previewing || phase == .committing
     }
 
+    var hasKnownHead: Bool {
+        currentHead() != nil
+    }
+
     var canCommit: Bool {
-        lastPreviewWasOK && !isBusy && phase != .committed && phase != .conflict
+        lastPreviewWasOK && !isBusy && phase != .committed && phase != .conflict && hasKnownHead
     }
 
     var isSmokeMode: Bool {
@@ -580,9 +584,20 @@ final class PencilQuickFeatureModel: ObservableObject {
 
     func commit() async {
         guard !isBusy, lastPreviewWasOK, phase != .committed else { return }
+        guard let head = currentHead() else {
+            failure = PencilFeatureFailure(
+                kind: .refused,
+                status: nil,
+                message: "Current revision is unknown; reload project before committing.",
+                hint: nil,
+                suggestedHead: nil
+            )
+            phase = .failed
+            discardDraft()
+            return
+        }
         phase = .committing
         failure = nil
-        let head = currentHead()
         let request = PencilFeatureRequest.make(
             kind: kind,
             at: pick.worldPoint,
@@ -741,7 +756,7 @@ struct QuickFeaturePopover: View {
     @ObservedObject var appState: AppState
     let pick: PencilHitInfo
     let projectID: String
-    let expectHead: Int
+    let expectHead: Int?
     var onPreviewView: ((Data) -> Void)? = nil
     var onPreviewDiscarded: (() -> Void)? = nil
     /// One revision was made (the new head): the integrator reloads the project (`AppState.reloadSelectedProject()`).
@@ -758,7 +773,7 @@ struct QuickFeaturePopover: View {
         appState: AppState,
         pick: PencilHitInfo,
         projectID: String,
-        expectHead: Int,
+        expectHead: Int?,
         onPreviewView: ((Data) -> Void)? = nil,
         onPreviewDiscarded: (() -> Void)? = nil,
         onCommitted: ((Int) -> Void)? = nil,
@@ -826,7 +841,9 @@ struct QuickFeaturePopover: View {
                 guard newPhase == .committed else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(0.6))
-                    onCommitted?(model.committedHead ?? expectHead)
+                    if let head = model.committedHead ?? expectHead {
+                        onCommitted?(head)
+                    }
                     dismiss()
                 }
             }
@@ -1072,6 +1089,22 @@ struct QuickFeaturePopover: View {
                     hint: result.hint,
                     feature: result.feature
                 )
+            }
+        }
+
+        if !model.hasKnownHead {
+            Section {
+                Label("Reload project before committing", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Color.orange)
+                if let onReload {
+                    Button("Reload Project") {
+                        model.settleConflict()
+                        onReload()
+                        dismiss()
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
         }
 
