@@ -140,9 +140,9 @@ struct AttachmentStatusBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-        .overlay(
+        .overlay {
             Capsule().strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
-        )
+        }
     }
 
     private func stagedChip(_ attachment: ConversationAttachment) -> some View {
@@ -168,9 +168,9 @@ struct AttachmentStatusBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-        .overlay(
+        .overlay {
             Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-        )
+        }
     }
 }
 

@@ -150,6 +150,7 @@ struct ViewerContainerView: UIViewRepresentable {
         func syncSelection(_ feature: String?, to viewer: DesignViewer) {
             guard lastSyncedSelection != feature else { return }
             lastSyncedSelection = feature
+            penPointer.syncSelectedFeature(feature)
             if viewer.highlightedFeature != feature {
                 viewer.highlight(feature: feature, color: .systemBlue)
             }
@@ -158,25 +159,26 @@ struct ViewerContainerView: UIViewRepresentable {
         func syncTool(_ tool: PenPointerTool) {
             guard lastSyncedTool != tool else { return }
             lastSyncedTool = tool
-            if penPointer.currentTool != tool {
-                penPointer.setTool(tool)
-            }
+            penPointer.syncTool(tool)
         }
 
         func attachPen(to viewer: DesignViewer) {
             penPointer.onStateChanged = { [weak self, weak penPointer] metrics in
                 guard let self else { return }
                 let newHovered = penPointer?.hoveredFeature
-                if self.hoveredFeature.wrappedValue != newHovered {
-                    self.hoveredFeature.wrappedValue = newHovered
-                }
-                if self.selectedFeature.wrappedValue != metrics.selectedFeature {
-                    self.lastSyncedSelection = metrics.selectedFeature
-                    self.selectedFeature.wrappedValue = metrics.selectedFeature
-                }
-                if self.activeTool.wrappedValue != metrics.currentTool {
-                    self.lastSyncedTool = metrics.currentTool
-                    self.activeTool.wrappedValue = metrics.currentTool
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if self.hoveredFeature.wrappedValue != newHovered {
+                        self.hoveredFeature.wrappedValue = newHovered
+                    }
+                    if self.selectedFeature.wrappedValue != metrics.selectedFeature {
+                        self.lastSyncedSelection = metrics.selectedFeature
+                        self.selectedFeature.wrappedValue = metrics.selectedFeature
+                    }
+                    if self.activeTool.wrappedValue != metrics.currentTool {
+                        self.lastSyncedTool = metrics.currentTool
+                        self.activeTool.wrappedValue = metrics.currentTool
+                    }
                 }
             }
             penPointer.attach(to: viewer)

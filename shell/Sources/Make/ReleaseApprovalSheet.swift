@@ -92,7 +92,7 @@ struct ReleaseApprovalSheet: View {
                 Spacer()
                 Text(detail.isDone ? "Done" : "Not Done")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(detail.isDone ? .green : .orange)
+                    .foregroundStyle(detail.isDone ? Color.green : Color.orange)
             }
 
             if let head = detail.project?.head {

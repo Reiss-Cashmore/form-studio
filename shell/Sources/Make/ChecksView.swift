@@ -114,7 +114,7 @@ struct ChecksView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(isDone ? .green : .orange)
+                    .foregroundStyle(isDone ? Color.green : Color.orange)
                 Text(isDone ? "Done: Ready for Release" : "Not Done: Open Items Remain")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
@@ -239,7 +239,7 @@ struct ChecksView: View {
             .foregroundStyle(.secondary)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(HierarchicalShapeStyle.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

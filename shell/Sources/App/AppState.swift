@@ -80,8 +80,15 @@ final class AppState: ObservableObject {
 
         do {
             async let detailTask: ProjectDetail = engine.request("/api/projects/\(id)")
-            async let viewTask: DecodedDesignView = DesignViewLoader.load(projectID: id, engine: engine)
-            let (detail, view) = try await (detailTask, viewTask)
+            async let viewResult: DecodedDesignView? = {
+                do {
+                    return try await DesignViewLoader.load(projectID: id, engine: engine)
+                } catch {
+                    ProbeLog.shared.log("project", "View load \(id) failed: \(error.localizedDescription)")
+                    return nil
+                }
+            }()
+            let (detail, view) = try await (detailTask, viewResult)
             guard selectedProjectID == id else { return }
             selectedProjectDetail = detail
             selectedDesignView = view

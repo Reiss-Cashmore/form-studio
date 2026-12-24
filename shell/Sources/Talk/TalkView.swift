@@ -519,20 +519,12 @@ private final class TalkController: ObservableObject {
         streamTask?.cancel()
         streamTask = Task { [weak self] in
             guard let self else { return }
-            if !attachmentsToSend.isEmpty {
-                await self.sendWithAttachments(
-                    message: trimmed,
-                    attachments: attachmentsToSend,
-                    using: appState,
-                    projectID: projectID
-                )
-            } else {
-                await self.sendViaChatClient(
-                    message: trimmed,
-                    using: appState,
-                    projectID: projectID
-                )
-            }
+            await self.sendToConversation(
+                message: trimmed,
+                attachments: attachmentsToSend,
+                using: appState,
+                projectID: projectID
+            )
         }
     }
 
@@ -557,67 +549,24 @@ private final class TalkController: ObservableObject {
 
     // MARK: - Streaming Paths
 
-    private func sendViaChatClient(message: String, using appState: AppState, projectID: String?) async {
-        let client = ChatClient(engine: appState.engine)
-        let stream = client.send(message: message, project: projectID, session: selectedConversationID)
-
-        do {
-            for try await event in stream {
-                if Task.isCancelled { break }
-                switch event {
-                case .started(let jobID):
-                    activeJobID = jobID
-                    liveStatusText = "Thinking…"
-                case .chunk(let text, let isLive):
-                    if isLive {
-                        streamingLiveText += text
-                        liveStatusText = "Writing…"
-                    } else {
-                        streamingLiveText = ""
-                        transcriptItems.append(
-                            TalkTranscriptItem(
-                                id: "assistant-\(UUID().uuidString)",
-                                kind: .assistant(text: text, isStreaming: false)
-                            )
-                        )
-                    }
-                    scrollTrigger += 1
-                case .event(let ev):
-                    applyStreamEvent(ev)
-                case .done(let outcome):
-                    finishStreaming(
-                        conversationID: outcome.conversation ?? outcome.session,
-                        state: outcome.state,
-                        error: outcome.error,
-                        using: appState,
-                        projectID: projectID
-                    )
-                }
-            }
-        } catch is CancellationError {
-            isStreaming = false
-            streamingLiveText = ""
-            liveStatusText = nil
-        } catch {
-            appendError(error.localizedDescription)
-            isStreaming = false
-            streamingLiveText = ""
-            liveStatusText = nil
-        }
-    }
-
-    private func sendWithAttachments(
+    private func sendToConversation(
         message: String,
         attachments: [ConversationAttachment],
         using appState: AppState,
         projectID: String?
     ) async {
         do {
-            let sessionID = try await ensureConversationID(using: appState, projectID: projectID, draft: true)
+            let sessionID = try await ensureConversationID(
+                using: appState,
+                projectID: projectID,
+                draft: !attachments.isEmpty
+            )
             var payload: [String: JSONValue] = [
-                "message": .string(message),
-                "attachments": .array(attachments.map { .string($0.id) })
+                "message": .string(message)
             ]
+            if !attachments.isEmpty {
+                payload["attachments"] = .array(attachments.map { .string($0.id) })
+            }
             if let projectID, !projectID.isEmpty {
                 payload["project"] = .string(projectID)
             }
@@ -775,7 +724,7 @@ private final class TalkController: ObservableObject {
         case "result":
             let toolID = obj["id"]?.talkString ?? ""
             let ok = obj["ok"]?.talkBool ?? true
-            let hasImage = obj["image"] != nil
+            let hasImage = obj["image"] != nil && obj["image"] != .null
             let statusText = ok ? (hasImage ? "looked" : "done") : "error"
             if let idx = transcriptItems.lastIndex(where: {
                 if case .tool(let id, _, _, _, _) = $0.kind { return id == toolID }
@@ -867,7 +816,7 @@ private final class TalkController: ObservableObject {
             case "result":
                 let toolID = obj["id"]?.talkString ?? ""
                 let ok = obj["ok"]?.talkBool ?? true
-                let hasImage = obj["image"] != nil
+                let hasImage = obj["image"] != nil && obj["image"] != .null
                 let statusText = ok ? (hasImage ? "looked" : "done") : "error"
                 if let idx = toolIndices[toolID],
                    case .tool(let id, let name, let input, _, _) = result[idx].kind {

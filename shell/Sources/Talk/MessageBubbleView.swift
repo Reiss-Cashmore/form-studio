@@ -86,10 +86,10 @@ struct MessageBubbleView: View {
                 Color(uiColor: .secondarySystemGroupedBackground),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
-            .overlay(
+            .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-            )
+            }
 
             Spacer(minLength: 48)
         }
@@ -100,7 +100,7 @@ struct MessageBubbleView: View {
             if let ok {
                 Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                     .font(.caption)
-                    .foregroundStyle(ok ? .green : .red)
+                    .foregroundStyle(ok ? Color.green : Color.red)
             } else {
                 ProgressView()
                     .controlSize(.mini)
@@ -122,7 +122,7 @@ struct MessageBubbleView: View {
             if let statusText, !statusText.isEmpty {
                 Text(verbatim: statusText)
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(ok == false ? .red : .secondary)
+                    .foregroundStyle(ok == false ? Color.red : Color.secondary)
             }
         }
         .padding(.horizontal, 10)
@@ -172,10 +172,10 @@ struct MessageBubbleView: View {
         }
         .padding(12)
         .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
+        .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.red.opacity(0.35), lineWidth: 1)
-        )
+        }
     }
 
     private func attachmentChip(name: String, onTint: Bool) -> some View {
@@ -192,7 +192,7 @@ struct MessageBubbleView: View {
             onTint ? Color.white.opacity(0.2) : Color.secondary.opacity(0.15),
             in: Capsule()
         )
-        .foregroundStyle(onTint ? .white : .primary)
+        .foregroundStyle(onTint ? Color.white : Color.primary)
     }
 
     @ViewBuilder

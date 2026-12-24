@@ -107,6 +107,17 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         notifyStateChanged()
     }
 
+    func syncSelectedFeature(_ feature: String?) {
+        selectedFeature = feature
+    }
+
+    func syncTool(_ tool: PenPointerTool) {
+        guard currentTool != tool else { return }
+        currentTool = tool
+        toolSwitches += 1
+        ProbeLog.shared.log("pen-pointer", "Tool synced via UI -> \(currentTool.rawValue)")
+    }
+
     func detach() {
         displayLink?.invalidate()
         displayLink = nil

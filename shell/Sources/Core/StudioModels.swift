@@ -140,6 +140,13 @@ struct RecipePublic: Codable, Equatable, Sendable {
     let title: String?
     let parameters: [JSONValue]?
     let features: [JSONValue]?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case parameters = "params"
+        case features
+    }
 }
 
 /// Pipeline node status (`geometry`, `exports`, `checks`, `slice`) inside `ProjectDetail.status`.
@@ -268,8 +275,26 @@ struct RunJobStatus: Codable, Equatable, Identifiable, Sendable {
     let started: Double?
     let finished: Double?
     let head: Int?
-    let error: String?
+    let error: JSONValue?
     let steps: [JSONValue]?
+
+    var errorMessageText: String? {
+        guard let error, error != .null else { return nil }
+        switch error {
+        case .string(let s):
+            return s.isEmpty ? nil : s
+        case .object(let dict):
+            if case .string(let msg)? = dict["message"], !msg.isEmpty {
+                if case .string(let hint)? = dict["hint"], !hint.isEmpty {
+                    return "\(msg) \(hint)"
+                }
+                return msg
+            }
+            return error.displayText
+        default:
+            return error.displayText
+        }
+    }
 }
 
 /// Response from `POST /api/projects/<id>/approve`.
