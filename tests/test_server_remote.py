@@ -171,6 +171,39 @@ class RemoteMode(unittest.TestCase):
         self.assertEqual(status, 200, body)
         self.assertIn("release", body)
 
+    def test_commit_expect_head_returns_409_when_stale_and_accepts_match_or_omission(self):
+        p = self.st.create("CommitExpectHead", "coupon", purpose="model")
+        self.st.settings(p, {"auto_run": False})
+        base = self.st.load(p["id"])
+        head = base["head"]
+        wall = base["revisions"][-1]["values"]["wall"]
+        path = f"/api/projects/{p['id']}/commit"
+
+        status, _, body = self.req(self.srv, "POST", path, headers=self.bearer(),
+                                   body={"values": {"wall": wall + 0.5}, "expect_head": head})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["head"], head + 1)
+
+        # the matching head advanced: reusing it is stale and changes nothing
+        status, _, body = self.req(self.srv, "POST", path, headers=self.bearer(),
+                                   body={"values": {"wall": wall + 1.0}, "expect_head": head})
+        self.assertEqual(status, 409, body)
+        self.assertEqual(body["error"]["head"], head + 1)
+        self.assertIn("moved on", body["error"]["message"])
+        self.assertEqual(self.st.load(p["id"])["head"], head + 1)
+
+        # omitting expect_head stays backwards compatible (form/web and the app's first edit)
+        status, _, body = self.req(self.srv, "POST", path, headers=self.bearer(),
+                                   body={"values": {"wall": wall + 1.0}})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["head"], head + 2)
+
+        # a non-integer expect_head is a bad request, not a conflict
+        status, _, body = self.req(self.srv, "POST", path, headers=self.bearer(),
+                                   body={"values": {"wall": wall + 1.5}, "expect_head": "1"})
+        self.assertEqual(status, 400, body)
+        self.assertIn("expect_head", body["error"]["message"])
+
     # -- pairing --------------------------------------------------------------------------------------------
     def test_pairing_sets_the_session_cookie(self):
         status, headers, body = self.req(self.srv, "POST", "/api/pair", body={}, headers=self.bearer())

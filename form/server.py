@@ -1461,7 +1461,12 @@ def make_handler(st: Studio, remote: Remote | None = None):
             if action == "preview":
                 return self._json(st.preview(p, body.get("values", {})))
             if action == "commit":
-                p = st.commit(p, body.get("values", {}), body.get("note", ""), body.get("origin", "user"), body.get("provenance"))
+                expect_head = body.get("expect_head")
+                if expect_head is not None and (isinstance(expect_head, bool) or not isinstance(expect_head, int)):
+                    raise StudioError("expect_head must be an integer revision number.",
+                                      "Read the project again and pass its head as expect_head.")
+                p = st.commit(p, body.get("values", {}), body.get("note", ""), body.get("origin", "user"),
+                              body.get("provenance"), expect_head=expect_head)
                 return self._json({"head": p["head"], "job": auto(p)})
             if action == "checkout":
                 p = st.checkout(p, int(body["rev"]))
