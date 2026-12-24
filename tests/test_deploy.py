@@ -256,6 +256,46 @@ tail -n 40 "{j_file}"
         self.assertEqual(_git(self.serving, "rev-parse", "origin/pi-shell-spike"), remote_sha)
         self.assertIn("deploy.sh: local ref pi-shell-spike", res.stdout)
 
+    def test_explicit_remote_ref_refuses_local_ahead(self) -> None:
+        remote_sha = _git(self.serving, "rev-parse", "origin/pi-shell-spike")
+        (self.serving / "README.md").write_text("ahead-local\n", encoding="utf-8")
+        _git(self.serving, "add", "README.md")
+        _git(self.serving, "commit", "-m", "ahead local")
+        local_sha = _git(self.serving, "rev-parse", "HEAD")
+
+        res = self._run(["deploy", "origin/pi-shell-spike"])
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("ahead", res.stderr)
+        self.assertIn("--rollback", res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), local_sha)
+        self.assertEqual(_git(self.serving, "rev-parse", "origin/pi-shell-spike"), remote_sha)
+
+    def test_diverged_local_and_remote_refused(self) -> None:
+        remote_sha = self._push_remote_commit("remote diverge\n", "remote diverge")
+        (self.serving / "README.md").write_text("local diverge\n", encoding="utf-8")
+        _git(self.serving, "add", "README.md")
+        _git(self.serving, "commit", "-m", "local diverge")
+        local_sha = _git(self.serving, "rev-parse", "HEAD")
+
+        res = self._run(["deploy", "pi-shell-spike"])
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("have diverged", res.stderr)
+        self.assertIn("--rollback", res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), local_sha)
+        self.assertEqual(_git(self.serving, "rev-parse", "origin/pi-shell-spike"), remote_sha)
+
+    def test_tag_deploy_detaches_at_tag(self) -> None:
+        tag_sha = self._push_remote_commit("tagged\n", "tagged")
+        pusher = self.tmp / "pusher"
+        _git(pusher, "tag", "v-test")
+        _git(pusher, "push", "origin", "v-test")
+
+        res = self._run(["deploy", "v-test"])
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(_git(self.serving, "rev-parse", "HEAD"), tag_sha)
+        self.assertEqual(_git(self.serving, "rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
+        self.assertEqual(_git(self.serving, "rev-parse", "refs/tags/v-test"), tag_sha)
+
     def test_smoke_success_and_bearer_never_printed(self) -> None:
         # Push a new commit to origin from a separate clone
         pusher = self.tmp / "pusher"

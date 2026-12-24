@@ -322,23 +322,25 @@ DEPLOY_FETCH_ERR=""
 resilient_fetch() {
   # Fetch only the requested ref. git's fetch connectivity check walks --all, so an unrelated broken local
   # ref makes it fail; hide refs whose object cannot be resolved for this one fetch invocation.
-  hide_count=0
   refs_out=$(git for-each-ref --format='%(objectname) %(refname)' 2>/dev/null || true)
-  while IFS=' ' read -r oid refname; do
-    [ -n "${refname:-}" ] || continue
-    if ! git rev-parse --verify --quiet "$refname^{commit}" >/dev/null 2>&1; then
-      export "GIT_CONFIG_KEY_$hide_count=transfer.hideRefs"
-      export "GIT_CONFIG_VALUE_$hide_count=$refname"
-      hide_count=$((hide_count + 1))
-    fi
-  done <<EOF
+  (
+    hide_count=0
+    while IFS=' ' read -r oid refname; do
+      [ -n "${refname:-}" ] || continue
+      if ! git rev-parse --verify --quiet "$refname^{commit}" >/dev/null 2>&1; then
+        export "GIT_CONFIG_KEY_$hide_count=transfer.hideRefs"
+        export "GIT_CONFIG_VALUE_$hide_count=$refname"
+        hide_count=$((hide_count + 1))
+      fi
+    done <<EOF
 $refs_out
 EOF
-  if [ "$hide_count" -gt 0 ]; then
-    GIT_CONFIG_COUNT=$hide_count git fetch --no-tags origin "$@"
-  else
-    git fetch --no-tags origin "$@"
-  fi
+    if [ "$hide_count" -gt 0 ]; then
+      GIT_CONFIG_COUNT=$hide_count git fetch --no-tags origin "$@"
+    else
+      git fetch --no-tags origin "$@"
+    fi
+  )
 }
 
 fetch_branch_ref() {
@@ -392,8 +394,8 @@ choose_branch_target() {
       printf 'deploy.sh: remote origin/%s is ahead of local %s by %s commit(s) (remote %s, local %s); deploying remote\n' \
         "$branch" "$branch" "$behind" "$(git rev-parse --short "$remote_sha")" "$(git rev-parse --short "$local_sha")"
     else
-      printf 'deploy.sh: local %s and remote origin/%s have diverged (local %s, remote %s); deploying remote\n' \
-        "$branch" "$branch" "$(git rev-parse --short "$local_sha")" "$(git rev-parse --short "$remote_sha")"
+      echo "deploy.sh: local $branch and origin/$branch have diverged; reconcile manually or use --rollback" >&2
+      exit 1
     fi
   fi
   DEPLOY_TARGET=$remote_ref
@@ -445,7 +447,9 @@ resolve_deploy_ref() {
     origin/*)
       branch=${REF#origin/}
       if fetch_branch_ref "$branch"; then
-        choose_branch_target "$branch"
+        DEPLOY_TARGET="refs/remotes/origin/$branch"
+        DEPLOY_DETACH=0
+        DEPLOY_SOURCE=remote
         return 0
       fi
       echo "deploy.sh: failed to fetch origin/$branch from origin: $DEPLOY_FETCH_ERR" >&2
@@ -457,7 +461,9 @@ resolve_deploy_ref() {
     refs/remotes/origin/*)
       branch=${REF#refs/remotes/origin/}
       if fetch_branch_ref "$branch"; then
-        choose_branch_target "$branch"
+        DEPLOY_TARGET="refs/remotes/origin/$branch"
+        DEPLOY_DETACH=0
+        DEPLOY_SOURCE=remote
         return 0
       fi
       echo "deploy.sh: failed to fetch origin/$branch from origin: $DEPLOY_FETCH_ERR" >&2
@@ -529,9 +535,15 @@ do_deploy() {
     git checkout --detach "$DEPLOY_TARGET"
   else
     head_sha=$(ref_commit HEAD)
-    if [ "$head_sha" != "$target_sha" ] && git merge-base --is-ancestor "$target_sha" "$head_sha" 2>/dev/null; then
-      echo "deploy.sh: refusing $REF ($target_sha): current HEAD $head_sha is ahead of it; use --rollback to move back" >&2
-      exit 1
+    if [ "$head_sha" != "$target_sha" ]; then
+      if git merge-base --is-ancestor "$target_sha" "$head_sha" 2>/dev/null; then
+        echo "deploy.sh: refusing $REF ($target_sha): current HEAD $head_sha is ahead of it; use --rollback to move back" >&2
+        exit 1
+      fi
+      if ! git merge-base --is-ancestor "$head_sha" "$target_sha" 2>/dev/null; then
+        echo "deploy.sh: current local branch and $REF ($target_sha) have diverged; reconcile manually or use --rollback" >&2
+        exit 1
+      fi
     fi
     git merge --ff-only "$DEPLOY_TARGET"
   fi
