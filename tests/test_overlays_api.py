@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from form import analysis, overlays_api, server  # noqa: E402
+from form import analysis, dfm, overlays_api, server  # noqa: E402
 from test_studio import make_studio  # noqa: E402
 
 TOKEN = "o" * 43
@@ -198,6 +198,8 @@ class OverlaysApi(unittest.TestCase):
         gk = self.st.keys(p)["geometry"]
         base = self.st.dir(p["id"]) / "artifacts" / "dfm"
         base.mkdir(parents=True, exist_ok=True)
+        opts = dfm.options_for(self.st, p, "injection", {})
+        key = dfm.result_key(gk, "injection", opts)
         stops = [{"color": "#ff6f51", "label": "fail"}, {"color": "#d8d3c8", "label": "pass"}]
         ov = {"format": "form-dfm-overlay/1", "process": "injection", "rev": 1, "geometry_key": gk,
               "map": "draft", "positions": b64(P, "<f4"), "indices": b64(T, "<u4"),
@@ -205,10 +207,11 @@ class OverlaysApi(unittest.TestCase):
               "face": b64(faces, "<u4"), "faces": [{"face": 7, "status": "fail", "rules": ["injection.draft"]}],
               "legend": {"title": "Manufacturability · Injection moulding", "evidence": "computed (B-rep)", "stops": stops,
                          "what": "Each face takes the worst status.", "not": "Not checked here: tooling cost."}}
-        (base / "overlay-dfmkey.json").write_text(json.dumps(ov), encoding="utf-8")
-        result = {"process": "injection", "rev": 1, "geometry_key": gk, "verdict": "fail",
+        (base / f"overlay-{key}.json").write_text(json.dumps(ov), encoding="utf-8")
+        result = {"process": "injection", "rev": 1, "geometry_key": gk, "key": key, "verdict": "fail",
+                  "options": {k: v for k, v in opts.items() if k != "overrides"},
                   "headline": "Injection moulding: fail", "evidence": "computed (B-rep)"}
-        (base / "injection-dfmkey.json").write_text(json.dumps(result), encoding="utf-8")
+        (base / f"injection-{key}.json").write_text(json.dumps(result), encoding="utf-8")
 
         status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays", headers=self.auth())
         self.assertEqual(status, 200, body)
@@ -226,6 +229,86 @@ class OverlaysApi(unittest.TestCase):
         self.assertEqual(got["faces"], ov["faces"])
         self.assertEqual(got["stops"], stops)
         self.assertEqual(got["map"], "draft")
+
+    def test_stale_key_revision_and_geometry_are_excluded(self):
+        p = self.project("Stale overlays")
+        P = np.array([[0, 0, 0], [0, 0, 0], [0, 0, 0]], "<f4")
+        T = np.array([0, 1, 2], "<u4")
+        vals = np.array([1.0, 1.0, 1.0], "<f4")
+        gk = self.st.keys(p)["geometry"]
+        base = self.st.dir(p["id"]) / "artifacts" / "dfm"
+        base.mkdir(parents=True, exist_ok=True)
+
+        def dfm_doc(process, geometry_key, rev):
+            return {"format": "form-dfm-overlay/1", "process": process, "rev": rev, "geometry_key": geometry_key,
+                    "map": None, "positions": b64(P, "<f4"), "indices": b64(T, "<u4"),
+                    "values": b64(vals, "<f4"), "colors": b64(np.tile([[255, 111, 81, 255]], (3, 1)), "u1"),
+                    "status": b64([0, 0, 0], "u1"),
+                    "legend": {"title": f"Manufacturability · {process}", "evidence": "computed (B-rep)", "stops": []}}
+
+        # a mismatched geometry key at the current options key
+        opts = dfm.options_for(self.st, p, "injection", {})
+        key = dfm.result_key(gk, "injection", opts)
+        (base / f"overlay-{key}.json").write_text(json.dumps(dfm_doc("injection", "not-the-head-geometry", 1)),
+                                                  encoding="utf-8")
+        # a current geometry key with a stale revision
+        opts = dfm.options_for(self.st, p, "cnc", {})
+        key = dfm.result_key(gk, "cnc", opts)
+        (base / f"overlay-{key}.json").write_text(json.dumps(dfm_doc("cnc", gk, 0)), encoding="utf-8")
+        # current geometry and revision, but not the key dfm.result_key computes (and no result to justify it)
+        opts = dfm.options_for(self.st, p, "fdm", {})
+        key = dfm.result_key(gk, "fdm", opts)
+        (base / "overlay-not-the-current-key.json").write_text(json.dumps(dfm_doc("fdm", gk, 1)), encoding="utf-8")
+        # fields omitted altogether must not be treated as current
+        (base / f"overlay-{key}-missing.json").write_text(
+            json.dumps({**dfm_doc("fdm", gk, 1), "geometry_key": None, "rev": None}), encoding="utf-8")
+
+        base = self.st.dir(p["id"]) / "artifacts" / "scans"
+        base.mkdir(parents=True, exist_ok=True)
+        view = {"format": "form-scan-view/1", "positions": b64(P, "<f4"), "indices": b64(T, "<u4"),
+                "deviation": b64([0.0, 0.0, 0.0], "<f4"), "range": [-0.5, 0.5]}
+        (base / "view.json").write_text(json.dumps(view), encoding="utf-8")
+        last = {"rev": 0, "geometry": gk, "view": "view.json", "range": [-0.5, 0.5], "evidence": "measured"}
+        (base / "last.json").write_text(json.dumps(last), encoding="utf-8")
+
+        status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays", headers=self.auth())
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["overlays"], [])
+        for oid in ("dfm%3Ainjection", "dfm%3Acnc", "dfm%3Afdm", "scan", "scan%3Athickness"):
+            status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays/{oid}", headers=self.auth())
+            self.assertEqual(status, 404, (oid, body))
+
+        last = {**last, "rev": 1, "geometry": "not-the-head-geometry"}
+        (base / "last.json").write_text(json.dumps(last), encoding="utf-8")
+        status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays", headers=self.auth())
+        self.assertEqual((status, body["overlays"]), (200, []))
+        last = {"rev": 1, "geometry": gk, "view": "view.json", "range": [-0.5, 0.5], "evidence": "measured"}
+        (base / "last.json").write_text(json.dumps(last), encoding="utf-8")
+        status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays", headers=self.auth())
+        self.assertEqual([o["id"] for o in body["overlays"]], ["scan:deviation"])
+
+    def test_traversal_and_symlink_scan_refused(self):
+        p = self.project("Traversal refusal")
+        for bad in ("%2e%2e%2fsecret", "..%2f..%2fetc%2fpasswd", "%2e%2e%2f%2e%2e%2fsecret"):
+            status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays/{bad}", headers=self.auth())
+            self.assertEqual(status, 404, (bad, body))
+        P = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0]], "<f4")
+        T = np.array([0, 1, 2], "<u4")
+        gk = self.st.keys(p)["geometry"]
+        base = self.st.dir(p["id"]) / "artifacts" / "scans"
+        base.mkdir(parents=True, exist_ok=True)
+        outside = self.st.dir(p["id"]) / "outside.json"
+        outside.write_text(json.dumps({"format": "form-scan-view/1", "positions": b64(P, "<f4"), "indices": b64(T, "<u4"),
+                                       "deviation": b64([0.1, 0.1, 0.1], "<f4"), "range": [-0.5, 0.5]}), encoding="utf-8")
+        link = base / "view-link.json"
+        os.symlink(outside, link)
+        last = {"rev": 1, "geometry": gk, "view": "view-link.json", "range": [-0.5, 0.5], "evidence": "measured"}
+        (base / "last.json").write_text(json.dumps(last), encoding="utf-8")
+        status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays", headers=self.auth())
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["overlays"], [])
+        status, _, body = self.req("GET", f"/api/projects/{p['id']}/overlays/scan", headers=self.auth())
+        self.assertEqual(status, 404, body)
 
     def test_synthetic_strength_field_overlay_round_trip(self):
         from form.fea import study as fea_study

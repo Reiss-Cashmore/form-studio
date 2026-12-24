@@ -367,28 +367,46 @@ def _strength_entries(st, p: dict, gk: str | None) -> list:
 # ---- manufacturability overlays (form-dfm-overlay/1) -------------------------------------------------------------
 
 def _dfm_entries(st, p: dict, gk: str | None) -> list:
+    if not gk:
+        return []
     base = st.dir(p["id"]) / "artifacts" / "dfm"
     if not base.is_dir():
         return []
     try:
+        from . import dfm as dfm_mod
         files = sorted(base.glob("overlay-*.json"), key=lambda x: x.stat().st_mtime)
-    except OSError:
+    except Exception:                                       # noqa: BLE001 - no DFM rules: nothing can be keyed here
         return []
     chosen = {}
     for fp in files:
         ov = _read(fp)
         if not ov or ov.get("format") != "form-dfm-overlay/1":
             continue
-        if gk and ov.get("geometry_key") is not None and ov.get("geometry_key") != gk:
-            continue
-        if ov.get("rev") is not None and ov.get("rev") != p["head"]:
+        if ov.get("geometry_key") != gk or ov.get("rev") != p["head"]:
             continue
         process = str(ov.get("process") or "")
-        if not process:
+        if not process or not fp.name.startswith("overlay-") or not fp.name.endswith(".json"):
             continue
-        chosen[f"dfm:{process}"] = (fp, ov)
+        stem = fp.name[len("overlay-"):-len(".json")]
+        try:
+            want = dfm_mod.result_key(gk, process, dfm_mod.options_for(st, p, process, {}))
+        except Exception:                                   # noqa: BLE001 - an unkeyable or unknown process is not current
+            continue
+        if fp.name != f"overlay-{want}.json":
+            continue
+        res = _read(base / f"{process}-{stem}.json")
+        if res is None:
+            res = {}
+        elif not isinstance(res, dict):
+            continue
+        else:
+            if res.get("geometry_key") not in (None, gk) or res.get("rev") not in (None, p["head"]):
+                continue
+            if res.get("process") not in (None, process) or res.get("key") not in (None, stem):
+                continue
+        chosen[f"dfm:{process}"] = (fp, ov, res)
     out = []
-    for oid, (fp, ov) in sorted(chosen.items()):
+    for oid, (fp, ov, res) in sorted(chosen.items()):
         positions, indices = ov.get("positions"), ov.get("indices")
         n, m = _counts(positions, indices)
         if n <= 0 or m <= 0:
@@ -406,9 +424,6 @@ def _dfm_entries(st, p: dict, gk: str | None) -> list:
         mm = _finite_minmax(arr)
         lo, hi = mm if mm is not None else (0.0, 3.0)
         process = str(ov.get("process"))
-        stem = fp.stem[len("overlay-"):] if fp.stem.startswith("overlay-") else ""
-        res = _read(base / f"{process}-{stem}.json") if stem else None
-        res = res if isinstance(res, dict) else {}
         lg_src = ov.get("legend") if isinstance(ov.get("legend"), dict) else {}
         evidence = str(lg_src.get("evidence") or res.get("evidence") or "")
         unit = str(lg_src.get("unit") or {"draft": "°", "overhang": "°", "reach": "× D"}.get(ov.get("map"), ""))
@@ -419,9 +434,11 @@ def _dfm_entries(st, p: dict, gk: str | None) -> list:
         summary = _summary(oid, "dfm", title, unit, lo, hi, evidence, n, m, **extra)
         summary["legend"], summary["stops"] = legend, legend["stops"]
 
-        def loader_dfm(fp=fp, n=n, summary=summary, legend=legend, extra=extra, p=p):
+        def loader_dfm(fp=fp, n=n, summary=summary, legend=legend, extra=extra, p=p, gk=gk):
             ov2 = _read(fp)
             if not ov2 or ov2.get("format") != "form-dfm-overlay/1":
+                return None
+            if ov2.get("geometry_key") != gk or ov2.get("rev") != p["head"]:
                 return None
             pos, idx = ov2.get("positions"), ov2.get("indices")
             if _counts(pos, idx)[0] != n:
@@ -511,18 +528,30 @@ def _thickness_entries(st, p: dict, gk: str | None) -> list:
 # ---- scan check (form-scan-view/1) -------------------------------------------------------------------------------
 
 def _scan_entries(st, p: dict, gk: str | None) -> list:
+    if not gk:
+        return []
     base = st.dir(p["id"]) / "artifacts" / "scans"
-    last = _read(base / "last.json")
+    last_path = base / "last.json"
+    try:
+        base_real = base.resolve()
+        if not last_path.resolve().is_relative_to(base_real):
+            return []
+    except OSError:
+        return []
+    last = _read(last_path)
     if not last:
         return []
-    if last.get("rev") is not None and last.get("rev") != p["head"]:
-        return []
-    if gk and last.get("geometry") is not None and last.get("geometry") != gk:
+    if last.get("rev") != p["head"] or last.get("geometry") != gk:
         return []
     name = str(last.get("view") or "")
     if not name or "/" in name or "\\" in name or name in (".", ".."):
         return []
     fp = base / name
+    try:
+        if not fp.resolve().is_relative_to(base_real):
+            return []
+    except OSError:
+        return []
     view = _read(fp)
     if not view or (view.get("format") not in (None, "form-scan-view/1")):
         return []
