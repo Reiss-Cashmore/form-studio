@@ -10,36 +10,45 @@ struct PrintSetupView: View {
     let projectDetail: ProjectDetail?
 
     var body: some View {
-        if isModelDesign {
-            modelNoticeView
-        } else {
+        if isPrintDesign {
             printConfigurationList
+        } else {
+            modelNoticeView
         }
     }
 
     // MARK: - Purpose Guard
 
-    private var isModelDesign: Bool {
+    /// Fails closed: print controls are only shown when the design's purpose is explicitly `"print"`.
+    private var resolvedPurposeKind: String? {
         if let purpose = projectDetail?.purpose {
             if purpose.isModel == true {
-                return true
+                return "model"
             }
-            if let kind = purpose.kind, kind != "print" {
-                return true
+            if let kind = purpose.kind, !kind.isEmpty {
+                return kind
             }
         }
-        if let selectedID = appState.selectedProjectID,
-           let summary = appState.studio?.projects.first(where: { $0.id == selectedID }),
-           let kind = summary.purpose,
-           kind != "print" {
-            return true
+        let projectID = projectDetail?.project?.id ?? appState.selectedProjectID
+        if let projectID,
+           let summary = appState.studio?.projects.first(where: { $0.id == projectID }),
+           let summaryPurpose = summary.purpose,
+           !summaryPurpose.isEmpty {
+            return summaryPurpose
         }
-        return false
+        return nil
+    }
+
+    private var isPrintDesign: Bool {
+        resolvedPurposeKind == "print"
     }
 
     private var modelNoticeView: some View {
         ContentUnavailableView {
-            Label("3D Model Design", systemImage: "cube")
+            Label(
+                resolvedPurposeKind == nil ? "Print Setup Unavailable" : "3D Model Design",
+                systemImage: "cube"
+            )
         } description: {
             Text(verbatim: modelNoticeDescription)
         }
@@ -47,10 +56,13 @@ struct PrintSetupView: View {
     }
 
     private var modelNoticeDescription: String {
-        if let process = projectDetail?.purpose?.process, !process.isEmpty {
-            return "This design's purpose is model (\(process)). Printer, filament, slicer, and print orientation controls do not apply."
+        guard let kind = resolvedPurposeKind else {
+            return "Design purpose is not confirmed as print. Printer, filament, slicer, and print orientation controls are hidden."
         }
-        return "This design's purpose is model. Printer, filament, slicer, and print orientation controls do not apply."
+        if let process = projectDetail?.purpose?.process, !process.isEmpty {
+            return "This design's purpose is \(kind) (\(process)). Printer, filament, slicer, and print orientation controls do not apply."
+        }
+        return "This design's purpose is \(kind). Printer, filament, slicer, and print orientation controls do not apply."
     }
 
     // MARK: - Print Setup (purpose == "print")
@@ -166,12 +178,21 @@ struct PrintSetupView: View {
     }
 
     private var studioPrinterName: String? {
-        if case .string(let printer)? = envDict["printer"], !printer.isEmpty {
-            return printer
-        }
-        if case .object(let printerObj)? = projectDetail?.printer,
-           case .string(let name)? = printerObj["name"], !name.isEmpty {
+        if case .object(let printer)? = envDict["printer"],
+           case .string(let name)? = printer["name"], !name.isEmpty {
             return name
+        }
+        if case .object(let printer)? = projectDetail?.printer {
+            if case .object(let env)? = printer["env"],
+               case .string(let name)? = env["name"], !name.isEmpty {
+                return name
+            }
+            if case .object(let slicer)? = printer["slicer"],
+               case .object(let presets)? = slicer["presets"],
+               case .object(let machine)? = presets["machine"],
+               case .string(let name)? = machine["name"], !name.isEmpty {
+                return name
+            }
         }
         return nil
     }
@@ -188,8 +209,9 @@ struct PrintSetupView: View {
     }
 
     private func presetName(for key: String) -> String? {
-        if case .object(let printerObj)? = projectDetail?.printer,
-           case .object(let presets)? = printerObj["presets"],
+        if case .object(let printer)? = projectDetail?.printer,
+           case .object(let slicer)? = printer["slicer"],
+           case .object(let presets)? = slicer["presets"],
            case .object(let entry)? = presets[key],
            case .string(let name)? = entry["name"], !name.isEmpty {
             return name
@@ -238,7 +260,7 @@ struct PrintSetupView: View {
             ("mass_g", "Estimated Mass", " g"),
             ("layers", "Layers", ""),
             ("layer_count", "Layers", ""),
-            ("plates", "Plates", "")
+            ("plate_count", "Plates", "")
         ]
         var seenLabels: Set<String> = []
         for entry in keys {
@@ -249,6 +271,10 @@ struct PrintSetupView: View {
             }
             seenLabels.insert(entry.label)
             rows.append(PrintSetupItem(title: entry.label, value: "\(val.displayText)\(entry.suffix)"))
+        }
+        if !seenLabels.contains("Plates"),
+           case .array(let plates)? = sliceObj["plates"] {
+            rows.append(PrintSetupItem(title: "Plates", value: "\(plates.count)"))
         }
         return rows
     }

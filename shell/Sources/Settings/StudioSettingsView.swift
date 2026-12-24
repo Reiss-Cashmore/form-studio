@@ -44,7 +44,7 @@ struct StudioSettingsView: View {
         }
         .task {
             syncSelectedAgentFromStudio()
-            await loadHealthz()
+            await loadAll()
         }
         .onChange(of: appState.studio) { _, _ in
             syncSelectedAgentFromStudio()
@@ -333,7 +333,9 @@ struct StudioSettingsView: View {
         defer { isSavingAgent = false }
 
         do {
-            let body = try JSONEncoder().encode(SettingsChatDefaultUpdate(agent: agentID))
+            let body = try JSONEncoder().encode(
+                SettingsChatDefaultUpdate(agent: agentID, model: "default", effort: "")
+            )
             let response: SettingsChatDefaultResponse = try await appState.engine.request(
                 "/api/chat/defaults",
                 method: "POST",
@@ -399,6 +401,8 @@ private struct SettingsHealthzPayload: Codable, Equatable {
 
 private struct SettingsChatDefaultUpdate: Encodable {
     let agent: String
+    let model: String
+    let effort: String
 }
 
 private struct SettingsChatDefaultState: Codable, Equatable {

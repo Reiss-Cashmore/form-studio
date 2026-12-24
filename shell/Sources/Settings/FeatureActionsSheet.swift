@@ -197,7 +197,12 @@ struct FeatureActionsSheet: View {
     // MARK: - Networking
 
     private var currentHead: Int {
-        appState.selectedProjectDetail?.project?.head ?? expectHead
+        if let detail = appState.selectedProjectDetail,
+           detail.project?.id == projectID,
+           let head = detail.project?.head {
+            return head
+        }
+        return expectHead
     }
 
     private func submitTreeOp(_ op: FeatureTreeOpPayload) async {
@@ -247,9 +252,19 @@ struct FeatureActionsSheet: View {
     private func reloadProjectForConflict() async {
         isReloading = true
         defer { isReloading = false }
+        let before = currentHead
         await appState.loadProject(id: projectID)
-        conflictMessage = nil
-        errorMessage = nil
+        if appState.selectedProjectID == projectID,
+           let detail = appState.selectedProjectDetail,
+           detail.project?.id == projectID,
+           let head = detail.project?.head,
+           head != before {
+            conflictMessage = nil
+            errorMessage = nil
+        } else {
+            errorMessage = appState.errorMessage
+                ?? "Reload did not update project \(projectID); the conflict is still open."
+        }
     }
 
     private func parseErrorMessage(from data: Data) -> String? {
