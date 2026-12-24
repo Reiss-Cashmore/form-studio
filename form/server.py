@@ -200,13 +200,60 @@ def make_handler(st: Studio, remote: Remote | None = None):
         def _json(self, obj, code=200):
             self._send(code, json.dumps(obj, allow_nan=False, default=str).encode())
 
-        def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
+        def _read_raw_body(self, cap: int, too_large_msg) -> bytes:
+            if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+                self.close_connection = True
+                raise StudioError("Chunked request bodies are not supported.", status=411)
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self.close_connection = True
+                raise StudioError("Malformed Content-Length.", status=400) from None
+            if n < 0:
+                self.close_connection = True
+                raise StudioError("Malformed Content-Length.", status=400)
+            if n > cap:
+                self.close_connection = True
+                raise StudioError(too_large_msg(n) if callable(too_large_msg) else too_large_msg, status=413)
+            self._body_consumed = True
+            raw = self.rfile.read(n) if n else b""
+            if len(raw) < n:
+                self.close_connection = True
+            return raw
+
+        def _drain_body(self):
+            """Consume any unread request body (within cap) before writing an error response,
+            or close the keep-alive connection if it cannot be drained safely."""
+            if getattr(self, "_body_consumed", False):
+                return
+            self._body_consumed = True
+            if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+                self.close_connection = True
+                return
+            raw_cl = self.headers.get("Content-Length")
+            if not raw_cl:
+                return
+            try:
+                n = int(raw_cl)
+            except ValueError:
+                self.close_connection = True
+                return
+            if n <= 0:
+                return
             cap = remote.max_body if remote else 300_000_000
             if n > cap:
-                raise StudioError(f"Upload too large: {n / (1 << 20):.0f} MB; the limit here is {cap / (1 << 20):.0f} MB.",
-                                  status=413)
-            raw = self.rfile.read(n) if n else b""
+                self.close_connection = True
+                return
+            got = self.rfile.read(n)
+            if len(got) < n:
+                self.close_connection = True
+
+        def _body(self):
+            cap = remote.max_body if remote else 300_000_000
+            raw = self._read_raw_body(
+                cap,
+                lambda n: f"Upload too large: {n / (1 << 20):.0f} MB; the limit here is {cap / (1 << 20):.0f} MB.",
+            )
             if self.headers.get("Content-Type", "").startswith("application/json"):
                 try:
                     return json.loads(raw or b"{}")
@@ -232,6 +279,7 @@ def make_handler(st: Studio, remote: Remote | None = None):
             return ""
 
         def _refuse(self, code, error_code, message, hint="", extra=None):
+            self._drain_body()
             error = {"code": error_code, "message": message}
             if hint:
                 error["hint"] = hint
@@ -302,6 +350,7 @@ def make_handler(st: Studio, remote: Remote | None = None):
 
         def _guard(self, fn):
             t0 = time.perf_counter()
+            self._body_consumed = False
             try:
                 if not self._check_host_origin():
                     return
@@ -310,11 +359,13 @@ def make_handler(st: Studio, remote: Remote | None = None):
                 fn()
                 self._access(t0)
             except StudioError as e:
+                self._drain_body()
                 self._json({"error": e.public()}, e.status)
                 self._access(t0)
             except ConnectionError:              # the page went away mid-answer (a broken pipe, a reset; on Windows
                 pass                             # also WinError 10053, ConnectionAbortedError): nobody to answer
             except Exception as e:
+                self._drain_body()
                 traceback.print_exc()
                 _log_error(st.root, self.command, self.path, e)
                 from . import crash                  # a problem report: the class and Form Studio's own frames only
@@ -954,13 +1005,8 @@ def make_handler(st: Studio, remote: Remote | None = None):
             mpr = re.fullmatch(r"/api/probe/([A-Za-z0-9][A-Za-z0-9_-]{0,39})", path)   # a client's probe report (form/probe.py)
             if mpr:
                 from . import probe
-                try:
-                    n = int(self.headers.get("Content-Length") or 0)
-                except ValueError:
-                    n = 0
-                if n > probe.MAX_BYTES:
-                    raise StudioError(f"A probe report is JSON of at most {probe.MAX_BYTES >> 20} MiB.", status=413)
-                raw = self.rfile.read(n) if n > 0 else b""
+                raw = self._read_raw_body(probe.MAX_BYTES,
+                                          f"A probe report is JSON of at most {probe.MAX_BYTES >> 20} MiB.")
                 try:
                     got = probe.save(st.root, mpr.group(1), raw)
                 except probe.ProbeError as e:
