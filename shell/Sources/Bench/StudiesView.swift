@@ -291,7 +291,7 @@ struct StudiesView: View {
                 BenchPager(page: $page, pageCount: pageCount, total: filteredEntries.count, pageSize: pageSize)
             }
 
-            if let rule = listing.rule, !rule.isEmpty {
+            if let rule = listing?.rule, !rule.isEmpty {
                 Text(verbatim: rule)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

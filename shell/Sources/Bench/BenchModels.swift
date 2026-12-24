@@ -184,6 +184,27 @@ struct BenchStarter: Codable, Equatable, Sendable {
     let label: String?
 }
 
+/// Heap-allocated box that breaks recursive value-type cycles while preserving `Codable`, `Equatable` and `Sendable`.
+final class BenchBox<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    let value: Value
+
+    init(_ value: Value) {
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        self.value = try Value(from: decoder)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try value.encode(to: encoder)
+    }
+
+    static func == (lhs: BenchBox<Value>, rhs: BenchBox<Value>) -> Bool {
+        lhs.value == rhs.value
+    }
+}
+
 /// What the row's button does now (`form/benchcards.py` `next_step`): `run`, `running`, `agent`, `release`, `setup`,
 /// `install`, `settings`, `start`, `open` or `none`, with the words that go with it.
 struct BenchNextStep: Codable, Equatable, Sendable {
@@ -195,8 +216,39 @@ struct BenchNextStep: Codable, Equatable, Sendable {
     let module: String?
     let setup: String?
     let layers: Bool?
-    let then: BenchNextStep?
+    private let thenBox: BenchBox<BenchNextStep>?
     let edit: JSONValue?
+
+    var then: BenchNextStep? { thenBox?.value }
+
+    init(
+        kind: String? = nil,
+        label: String? = nil,
+        why: String? = nil,
+        id: String? = nil,
+        page: String? = nil,
+        module: String? = nil,
+        setup: String? = nil,
+        layers: Bool? = nil,
+        then: BenchNextStep? = nil,
+        edit: JSONValue? = nil
+    ) {
+        self.kind = kind
+        self.label = label
+        self.why = why
+        self.id = id
+        self.page = page
+        self.module = module
+        self.setup = setup
+        self.layers = layers
+        self.thenBox = then.map(BenchBox.init)
+        self.edit = edit
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, label, why, id, page, module, setup, layers, edit
+        case thenBox = "then"
+    }
 }
 
 /// One line of an entry's run log (`{key, rev, ts, ok}`).

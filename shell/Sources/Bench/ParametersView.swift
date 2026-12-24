@@ -957,7 +957,6 @@ private struct BenchImpactView: View {
     private func interfaces(_ impact: BenchImpact) -> some View {
         let derived = impact.derived ?? []
         let touching = derived.filter { $0.interface == true }
-        let others = derived.filter { $0.interface != true }
         if !touching.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Interface dimensions change", systemImage: "ruler")
@@ -977,7 +976,11 @@ private struct BenchImpactView: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
 
+    @ViewBuilder
+    private func consequences(_ impact: BenchImpact) -> some View {
+        let others = (impact.derived ?? []).filter { $0.interface != true }
         if !others.isEmpty || !(impact.metrics ?? []).isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Consequences")

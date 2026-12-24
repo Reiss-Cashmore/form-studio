@@ -268,4 +268,49 @@ final class StudioModelTests: XCTestCase {
         XCTAssertEqual(colors[1], SIMD4<Float>(0, 1, 0, 1))
         XCTAssertEqual(colors[2], SIMD4<Float>(0, 0, 1, 1))
     }
+
+    func testDecodeBenchEntryWithRecursiveNextStep() throws {
+        let json = """
+        {
+          "project": "bracket",
+          "head": 2,
+          "rule": "A run is a study of the head.",
+          "entries": [
+            {
+              "id": "strength",
+              "group": "study",
+              "state": "unavailable",
+              "next": {
+                "kind": "setup",
+                "label": "Set the material",
+                "setup": "strength",
+                "layers": false,
+                "then": {
+                  "kind": "install",
+                  "module": "fea",
+                  "label": "Install the Strength module"
+                }
+              }
+            }
+          ]
+        }
+        """
+        let listing = try JSONDecoder().decode(
+            BenchListing.self,
+            from: try XCTUnwrap(json.data(using: .utf8))
+        )
+        XCTAssertEqual(listing.rule, "A run is a study of the head.")
+        let entry = try XCTUnwrap(listing.entries?.first)
+        XCTAssertEqual(entry.id, "strength")
+        XCTAssertEqual(entry.next?.kind, "setup")
+        XCTAssertEqual(entry.next?.then?.kind, "install")
+        XCTAssertEqual(entry.next?.then?.module, "fea")
+        XCTAssertNil(entry.next?.then?.then)
+
+        let roundTripped = try JSONDecoder().decode(
+            BenchListing.self,
+            from: try JSONEncoder().encode(listing)
+        )
+        XCTAssertEqual(roundTripped, listing)
+    }
 }
