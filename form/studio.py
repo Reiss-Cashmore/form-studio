@@ -1590,7 +1590,8 @@ class Studio:
         from .pkgver import version
         b123 = version("build123d", "?")
         sig = H(kw["key"], kw.get("recipe_id"), kw.get("values"), kw.get("tol"), kw.get("dock_mass_g"), kw.get("_mark"),
-                kw.get("_refs"), self.recipe_sha(kw["recipe_id"]) if kw.get("recipe_id") else "", __version__, b123)
+                kw.get("_refs"), bool(kw.get("pick")), self.recipe_sha(kw["recipe_id"]) if kw.get("recipe_id") else "",
+                __version__, b123)
         return self.root / ".cache" / "views" / f"{sig}.json"
 
     def _view_cache_put(self, f, out):
@@ -1859,11 +1860,11 @@ class Studio:
         except Exception:                            # noqa: BLE001 - learning never breaks a call
             pass
 
-    def view(self, p: dict, n: int | None = None, tol=0.03, timeout: float | None = None) -> dict:
+    def view(self, p: dict, n: int | None = None, tol=0.03, timeout: float | None = None, pick: bool = False) -> dict:
         r = self.rev(p, n)
         gk = self.keys(p, r["n"])["geometry"]
-        v = self._k("view", key=gk, recipe_id=self.rid(p, r["n"]), values=r["values"], tol=tol, dock_mass_g=self._sliced_mass(p, r["n"]), p=p,
-                    rev=r["n"], timeout=timeout)
+        v = self._k("view", key=gk, recipe_id=self.rid(p, r["n"]), values=r["values"], tol=tol,
+                    dock_mass_g=self._sliced_mass(p, r["n"]), p=p, rev=r["n"], timeout=timeout, pick=bool(pick))
         v["companions"] = (v.get("companions") or []) + self.reference_companions(p)
         from . import sequence                    # a computed assembly sequence: explode along it (nothing computed here)
         return sequence.annotate_view(self, p, v, r["n"])

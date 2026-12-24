@@ -1113,13 +1113,15 @@ def _summary(model, extra_mass=None) -> dict:
 
 # --- operations -----------------------------------------------------------
 
-def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
+def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None, pick=False):
     """Tessellated, feature-attributed view for the browser."""
     model = _get(key, recipe_id, values, tol)
     groups = {}
     for f in model["faces"]:
-        g = groups.setdefault(f["feature"], {"P": [], "T": [], "n": 0})
+        g = groups.setdefault(f["feature"], {"P": [], "T": [], "n": 0, **({"ids": []} if pick else {})})
         g["T"].append(f["T"] + g["n"])
+        if pick:
+            g["ids"].append(np.full(len(f["T"]), int(f["index"]), dtype=np.uint32))
         g["P"].append(f["P"])
         g["n"] += len(f["P"])
     facets = _model_facets(model)
@@ -1128,7 +1130,10 @@ def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
         P, T = np.concatenate(g["P"]), np.concatenate(g["T"])
         if facets:                                   # a faceted solid shades smooth, creases stay sharp
             P, T = smooth_facets(P, T, float(getattr(model["recipe"], "crease_deg", FEATURE_EDGE_DEG)))
-        mesh.append({"feature": k, "positions": _b64(P.astype(np.float32)), "indices": _b64(T.astype(np.uint32))})
+        entry = {"feature": k, "positions": _b64(P.astype(np.float32)), "indices": _b64(T.astype(np.uint32))}
+        if pick:
+            entry["face_ids"] = _b64(np.concatenate(g["ids"]).astype("<u4"))
+        mesh.append(entry)
     out = _summary(model, dock_mass_g)
     out["mesh"] = mesh
     tex = None
@@ -1154,7 +1159,11 @@ def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
             tm = _textured_parts(model, a["face_part"], [p.id for p in a["spec"].parts]) if tex is not None else None
             # per-part meshes; the parts that carry a mesh texture keep it (the viewer and the render sheets)
             out["mesh"] = tm or asm.mesh(model, _b64, smooth_facets if facets else None)
+            if pick and tm is None:
+                _add_assembly_face_ids(out["mesh"], model, a)
     out.update(bodies_of(model, out.get("assembly")))
+    if pick:
+        out["picking"] = _picking(model)
     lk = _looks(model)
     if lk:                                             # per-feature looks (appearance zones and the ones a texture implies)
         out["looks"] = lk
@@ -1163,6 +1172,112 @@ def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
                             if getattr(model["recipe"], "mesh", False)
                             else _edges(model["shape"], facets))
     return out
+
+
+def _add_assembly_face_ids(mesh, model, a) -> None:
+    """Attach face_ids to assembly meshes (asm.mesh grouping order) where triangles map 1:1 to OCCT faces."""
+    ids = [p.id for p in a["spec"].parts]
+    groups: dict = {}
+    for f, k in zip(model["faces"], a["face_part"]):
+        key = (f["feature"], ids[k] if 0 <= k < len(ids) else "")
+        groups.setdefault(key, []).append(np.full(len(f["T"]), int(f["index"]), dtype=np.uint32))
+    by = {key: _b64(np.concatenate(v).astype("<u4")) for key, v in groups.items()}
+    for m in mesh:
+        key = (m.get("feature"), m.get("part", ""))
+        if key in by:
+            m["face_ids"] = by[key]
+
+
+def _picking(model) -> dict:
+    """Face and edge picking metadata from the B-rep model (form/view_picking.py contract)."""
+    from . import view_picking
+    parts = face_part = None
+    try:
+        from . import assembly as asm
+        a = asm.get(model)
+        if a is not None and not a.get("error"):
+            parts = [p.id for p in a["spec"].parts]
+            face_part = a["face_part"]
+    except Exception:                                  # noqa: BLE001 - metadata never breaks a view
+        parts = face_part = None
+    edge_feats: dict = {}
+    edge_parts: dict = {}
+    faces: dict = {}
+    for pos, f in enumerate(model["faces"]):
+        face = f["face"]
+        fid = int(f["index"])
+        feat = str(f["feature"])
+        part = parts[face_part[pos]] if (parts is not None and face_part is not None and pos < len(face_part)
+                                         and 0 <= face_part[pos] < len(parts)) else None
+        center = normal = None
+        try:
+            c = face.center()
+            center = [round(float(c.X), 6), round(float(c.Y), 6), round(float(c.Z), 6)]
+            nv = face.normal_at(c)
+            n = np.array([float(nv.X), float(nv.Y), float(nv.Z)], dtype=np.float64)
+            ln = float(np.linalg.norm(n))
+            if ln > 1e-12:
+                n = n / ln
+            normal = [round(float(x), 6) for x in n]
+        except Exception:                              # noqa: BLE001 - fall back to the triangulation
+            pass
+        if center is None or normal is None:
+            P, T = f["P"], f["T"]
+            if len(T):
+                tri = P[T[0]]
+                if center is None:
+                    center = [round(float(x), 6) for x in tri.mean(axis=0)]
+                if normal is None:
+                    cr = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+                    ln = float(np.linalg.norm(cr))
+                    n = cr / ln if ln > 1e-12 else np.array([0.0, 0.0, 1.0])
+                    normal = [round(float(x), 6) for x in n]
+        if center is None:
+            center = [0.0, 0.0, 0.0]
+        if normal is None:
+            normal = [0.0, 0.0, 1.0]
+        kind = str(getattr(face.geom_type, "name", face.geom_type)).lower()
+        faces[str(fid)] = {"id": fid, "feature": feat, "part": part, "kind": kind,
+                           "center": center, "normal": normal, "area": round(float(f.get("area") or 0.0), 6)}
+        try:
+            for e in face.edges():
+                h = hash(e)
+                edge_feats.setdefault(h, []).append(feat)
+                if part is not None:
+                    edge_parts.setdefault(h, []).append(part)
+        except Exception:                              # noqa: BLE001
+            pass
+    default_feat = str(model["faces"][0]["feature"]) if model["faces"] else ""
+
+    def pick_feature(feats: list) -> str:
+        if not feats:
+            return default_feat
+        counts, last = {}, {}
+        for i, x in enumerate(feats):
+            counts[x] = counts.get(x, 0) + 1
+            last[x] = i
+        return max(counts, key=lambda x: (counts[x], last[x]))
+
+    edge_rows = []
+    try:
+        shape_edges = list(model["shape"].edges())
+    except Exception:                                  # noqa: BLE001
+        shape_edges = []
+    for i, e in enumerate(shape_edges):
+        try:
+            p0, p1, mid = e.position_at(0.0), e.position_at(1.0), e.position_at(0.5)
+        except Exception:                              # noqa: BLE001 - an edge OCCT cannot measure is left out
+            continue
+        h = hash(e)
+        ps = edge_parts.get(h) or []
+        edge_rows.append({
+            "id": i, "feature": pick_feature(edge_feats.get(h) or []), "part": ps[0] if ps else None,
+            "p0": [round(float(p0.X), 6), round(float(p0.Y), 6), round(float(p0.Z), 6)],
+            "p1": [round(float(p1.X), 6), round(float(p1.Y), 6), round(float(p1.Z), 6)],
+            "mid": [round(float(mid.X), 6), round(float(mid.Y), 6), round(float(mid.Z), 6)],
+            "kind": str(getattr(e.geom_type, "name", e.geom_type)).lower(),
+        })
+    return view_picking.validate_picking({"faces": faces, "edges": edge_rows})
 
 
 def _zones(model) -> list:

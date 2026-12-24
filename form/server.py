@@ -596,8 +596,13 @@ def make_handler(st: Studio, remote: Remote | None = None):
                 from . import analysis
                 return self._json(analysis.orientations(st, p))
             if rest == "/view":
+                from . import view_picking
                 n = int(q["rev"]) if q.get("rev") else None
-                return self._json(st.view(p, n))
+                try:
+                    pick = view_picking.parse_pick(q.get("pick"))
+                except ValueError as e:
+                    raise StudioError(str(e), status=400) from None
+                return self._json(st.view(p, n, pick=pick))
             plate = int(q["plate"]) if str(q.get("plate") or "").isdigit() else None      # several plates (form/plates.py)
             if rest == "/plates":
                 from . import plates
