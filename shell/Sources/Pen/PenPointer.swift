@@ -99,6 +99,14 @@ final class PenPointer: NSObject, UIPencilInteractionDelegate {
         notifyStateChanged()
     }
 
+    func setTool(_ tool: PenPointerTool) {
+        guard currentTool != tool else { return }
+        currentTool = tool
+        toolSwitches += 1
+        ProbeLog.shared.log("pen-pointer", "Tool switched via UI -> \(currentTool.rawValue)")
+        notifyStateChanged()
+    }
+
     func detach() {
         displayLink?.invalidate()
         displayLink = nil

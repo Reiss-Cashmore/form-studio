@@ -70,6 +70,7 @@ struct ViewerContainerView: UIViewRepresentable {
         context.coordinator.applyCamera(cameraTrigger, to: viewer)
         context.coordinator.syncSelection(selectedFeature, to: viewer)
         context.coordinator.attachPen(to: viewer)
+        context.coordinator.syncTool(activeTool)
         return viewer
     }
 
@@ -77,6 +78,7 @@ struct ViewerContainerView: UIViewRepresentable {
         context.coordinator.loadIfNeeded(design: design, into: uiView)
         context.coordinator.applyCameraIfNeeded(cameraTrigger, to: uiView)
         context.coordinator.syncSelection(selectedFeature, to: uiView)
+        context.coordinator.syncTool(activeTool)
     }
 
     static func dismantleUIView(_ uiView: DesignViewer, coordinator: Coordinator) {
@@ -90,6 +92,7 @@ struct ViewerContainerView: UIViewRepresentable {
         private var loadedTriangles: Int?
         private var lastCameraTrigger: WorkspaceCameraTrigger?
         private var lastSyncedSelection: String?
+        private var lastSyncedTool: PenPointerTool?
 
         private let penPointer = PenPointer()
         private var selectedFeature: Binding<String?>
@@ -152,6 +155,14 @@ struct ViewerContainerView: UIViewRepresentable {
             }
         }
 
+        func syncTool(_ tool: PenPointerTool) {
+            guard lastSyncedTool != tool else { return }
+            lastSyncedTool = tool
+            if penPointer.currentTool != tool {
+                penPointer.setTool(tool)
+            }
+        }
+
         func attachPen(to viewer: DesignViewer) {
             penPointer.onStateChanged = { [weak self, weak penPointer] metrics in
                 guard let self else { return }
@@ -164,6 +175,7 @@ struct ViewerContainerView: UIViewRepresentable {
                     self.selectedFeature.wrappedValue = metrics.selectedFeature
                 }
                 if self.activeTool.wrappedValue != metrics.currentTool {
+                    self.lastSyncedTool = metrics.currentTool
                     self.activeTool.wrappedValue = metrics.currentTool
                 }
             }
