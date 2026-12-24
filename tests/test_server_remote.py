@@ -275,6 +275,53 @@ class RemoteMode(unittest.TestCase):
         with self.assertRaises(SystemExit):
             server.serve(cfg)
 
+    def test_keepalive_post_drains_body_before_next_get(self):
+        p = self.st.create("KeepAliveRun", "coupon", purpose="model")
+        conn = HTTPConnection(*self.srv.server_address, timeout=20)
+        try:
+            # 1. Authenticated POST /run with "{}" followed immediately by GET /job/<id> on same connection
+            conn.request("POST", f"/api/projects/{p['id']}/run", body=b"{}",
+                         headers={"Host": "127.0.0.1", "Content-Type": "application/json",
+                                  "Content-Length": "2"} | self.bearer())
+            r1 = conn.getresponse()
+            b1 = json.loads(r1.read())
+            self.assertEqual(r1.status, 200, b1)
+            jid = b1["job"]
+            conn.request("GET", f"/api/projects/{p['id']}/job/{jid}",
+                         headers={"Host": "127.0.0.1"} | self.bearer())
+            r2 = conn.getresponse()
+            b2 = json.loads(r2.read())
+            self.assertNotEqual(r2.status, 501, b2)
+            self.assertEqual(r2.status, 200, b2)
+
+            # 2. Unauthenticated POST (401) with "{}" followed immediately by GET /healthz on same connection
+            conn.request("POST", f"/api/projects/{p['id']}/run", body=b"{}",
+                         headers={"Host": "127.0.0.1", "Content-Type": "application/json",
+                                  "Content-Length": "2", "X-Forwarded-For": "10.9.9.3"})
+            r3 = conn.getresponse()
+            r3.read()
+            self.assertEqual(r3.status, 401)
+            conn.request("GET", "/healthz", headers={"Host": "127.0.0.1"})
+            r4 = conn.getresponse()
+            b4 = json.loads(r4.read())
+            self.assertNotEqual(r4.status, 501, b4)
+            self.assertEqual(r4.status, 200, b4)
+
+            # 3. Bad-host POST (403) with "{}" followed immediately by GET /healthz on same connection
+            conn.request("POST", f"/api/projects/{p['id']}/run", body=b"{}",
+                         headers={"Host": "pi.hole", "Content-Type": "application/json",
+                                  "Content-Length": "2"} | self.bearer())
+            r5 = conn.getresponse()
+            r5.read()
+            self.assertEqual(r5.status, 403)
+            conn.request("GET", "/healthz", headers={"Host": "127.0.0.1"})
+            r6 = conn.getresponse()
+            b6 = json.loads(r6.read())
+            self.assertNotEqual(r6.status, 501, b6)
+            self.assertEqual(r6.status, 200, b6)
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
