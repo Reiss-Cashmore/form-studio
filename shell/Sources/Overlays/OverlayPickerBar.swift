@@ -13,6 +13,7 @@ struct OverlayPickerBar: View {
     @State private var loadedPayload: OverlayFieldPayload?
     @State private var statusMessage: String?
     @State private var payloadCache: [String: OverlayFieldPayload] = [:]
+    @State private var loadedProjectID: String?
 
     init(
         appState: AppState,
@@ -31,7 +32,13 @@ struct OverlayPickerBar: View {
             pickerRow
 
             if let activeSummary = activeSummary {
-                legendCard(for: activeSummary, payload: loadedPayload)
+                let matchingPayload = loadedPayload?.id == activeSummary.id ? loadedPayload : nil
+                legendCard(for: activeSummary, payload: matchingPayload)
+                if let statusMessage {
+                    Text(verbatim: statusMessage)
+                        .font(.caption2)
+                        .foregroundStyle(Color.secondary)
+                }
             } else if let statusMessage {
                 Text(verbatim: statusMessage)
                     .font(.caption2)
@@ -42,17 +49,15 @@ struct OverlayPickerBar: View {
         .padding(.vertical, 8)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .task(id: projectID) {
-            await loadOverlayList(for: projectID)
-        }
-        .onChange(of: projectID) { _, newProjectID in
-            selectedOverlayID = nil
-            loadedPayload = nil
-            payloadCache = [:]
-            statusMessage = nil
-            onOverlayLoaded?(nil)
-            Task {
-                await loadOverlayList(for: newProjectID)
+            if loadedProjectID != nil && loadedProjectID != projectID {
+                selectedOverlayID = nil
+                loadedPayload = nil
+                payloadCache = [:]
+                statusMessage = nil
+                onOverlayLoaded?(nil)
             }
+            loadedProjectID = projectID
+            await loadOverlayList(for: projectID)
         }
     }
 
@@ -131,24 +136,29 @@ struct OverlayPickerBar: View {
     }
 
     private func legendCard(for summary: OverlaySummary, payload: OverlayFieldPayload?) -> some View {
+        let legend = payload?.legend ?? summary.legend
+        let stops = payload?.effectiveLegendStops ?? summary.effectiveLegendStops
         let minVal = payload?.min ?? summary.min
         let maxVal = payload?.max ?? summary.max
-        let unit = payload?.unit ?? summary.unit
-        let evidence = payload?.evidenceClass ?? summary.evidenceClass
+        let unit = legend?.unit ?? payload?.unit ?? summary.unit
+        let evidenceClass = payload?.evidenceClass ?? summary.evidenceClass
+        let evidenceNote = legend?.evidence ?? payload?.evidence ?? summary.evidence
+        let whatText = legend?.what
+        let notText = legend?.not
         let colormapKind = payload?.colormapKind ?? summary.colormapKind
-        let colors = OverlayColormap.swiftUIColors(for: colormapKind)
+        let colors = OverlayColormap.swiftUIColors(legendStops: stops, fallbackKind: colormapKind)
 
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Text(verbatim: payload?.displayTitle ?? summary.displayTitle)
+                Text(verbatim: legend?.title ?? payload?.displayTitle ?? summary.displayTitle)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
 
                 Spacer(minLength: 8)
 
-                if let evidence, !evidence.isEmpty {
-                    Text(verbatim: evidence)
+                if let evidenceClass, !evidenceClass.isEmpty {
+                    Text(verbatim: evidenceClass)
                         .font(.caption2.weight(.medium))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -183,6 +193,25 @@ struct OverlayPickerBar: View {
                 Text(verbatim: formatBound(maxVal, unit: unit))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(Color.secondary)
+            }
+
+            if let whatText, !whatText.isEmpty {
+                Text(verbatim: whatText)
+                    .font(.caption2)
+                    .foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let notText, !notText.isEmpty {
+                Text(verbatim: notText)
+                    .font(.caption2)
+                    .foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let evidenceNote, !evidenceNote.isEmpty, evidenceNote != evidenceClass {
+                Text(verbatim: evidenceNote)
+                    .font(.caption2)
+                    .foregroundStyle(Color.secondary)
+                    .lineLimit(2)
             }
         }
         .padding(8)
@@ -223,10 +252,15 @@ struct OverlayPickerBar: View {
 
         isLoadingList = true
         statusMessage = nil
-        defer { isLoadingList = false }
+        defer {
+            if targetProjectID == projectID {
+                isLoadingList = false
+            }
+        }
 
         do {
-            let res = try await appState.engine.rawRequest("/api/projects/\(targetProjectID)/overlays")
+            let encodedProject = Self.encodePathSegment(targetProjectID)
+            let res = try await appState.engine.rawRequest("/api/projects/\(encodedProject)/overlays")
             guard targetProjectID == projectID else { return }
 
             if res.response.statusCode == 404 {
@@ -235,17 +269,24 @@ struct OverlayPickerBar: View {
             }
             guard (200...299).contains(res.response.statusCode) else {
                 overlays = []
+                statusMessage = "Failed to load overlays (HTTP \(res.response.statusCode))."
                 ProbeLog.shared.log(
                     "overlays",
-                    "GET /api/projects/\(targetProjectID)/overlays returned HTTP \(res.response.statusCode)"
+                    "GET /api/projects/\(encodedProject)/overlays returned HTTP \(res.response.statusCode)"
                 )
                 return
             }
             let decoded = try JSONDecoder().decode(OverlayListResponse.self, from: res.data)
             overlays = decoded.overlays
+
+            if let initialID = selectedOverlayID,
+               let match = overlays.first(where: { $0.id == initialID }) {
+                await selectOverlay(match)
+            }
         } catch {
             guard targetProjectID == projectID else { return }
             overlays = []
+            statusMessage = "Failed to load overlays."
             ProbeLog.shared.log(
                 "overlays",
                 "Failed to load overlays for \(targetProjectID): \(error.localizedDescription)"
@@ -263,15 +304,24 @@ struct OverlayPickerBar: View {
             return
         }
 
+        loadedPayload = nil
+        onOverlayLoaded?(nil)
+
         guard !appState.isSmokeMode else { return }
 
         isLoadingPayload = true
-        defer { isLoadingPayload = false }
-
         let targetProjectID = projectID
+        defer {
+            if targetProjectID == projectID && selectedOverlayID == summary.id {
+                isLoadingPayload = false
+            }
+        }
+
         do {
+            let encodedProject = Self.encodePathSegment(targetProjectID)
+            let encodedOverlay = Self.encodePathSegment(summary.id)
             let res = try await appState.engine.rawRequest(
-                "/api/projects/\(targetProjectID)/overlays/\(summary.id)"
+                "/api/projects/\(encodedProject)/overlays/\(encodedOverlay)"
             )
             guard targetProjectID == projectID, selectedOverlayID == summary.id else { return }
 
@@ -280,7 +330,7 @@ struct OverlayPickerBar: View {
                 statusMessage = "Overlay \(summary.displayTitle) unavailable (HTTP \(res.response.statusCode))."
                 ProbeLog.shared.log(
                     "overlays",
-                    "GET /api/projects/\(targetProjectID)/overlays/\(summary.id) returned HTTP \(res.response.statusCode)"
+                    "GET /api/projects/\(encodedProject)/overlays/\(encodedOverlay) returned HTTP \(res.response.statusCode)"
                 )
                 onOverlayLoaded?(nil)
                 return
@@ -300,5 +350,10 @@ struct OverlayPickerBar: View {
             )
             onOverlayLoaded?(nil)
         }
+    }
+
+    private static func encodePathSegment(_ value: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 }
