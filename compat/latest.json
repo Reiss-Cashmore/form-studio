@@ -1,0 +1,2852 @@
+{
+ "schema": 1,
+ "generated": "2027-01-01T11:21:51+00:00",
+ "commit": "437c3881a6d4aa5dc7b195c1843f894b104745a7",
+ "run_url": "https://github.com/Reiss-Cashmore/form-studio/actions/runs/53130561823",
+ "slicers": [
+  {
+   "kind": "bambu",
+   "name": "Bambu Studio",
+   "version": "02.09.01.70",
+   "runner": "ubuntu-24.04"
+  },
+  {
+   "kind": "elegoo",
+   "name": "ElegooSlicer",
+   "version": "unknown",
+   "runner": "ubuntu-24.04"
+  },
+  {
+   "kind": "orca",
+   "name": "OrcaSlicer",
+   "version": "2.5.1",
+   "runner": "ubuntu-24.04"
+  },
+  {
+   "kind": "prusa",
+   "name": "PrusaSlicer",
+   "version": "2.4.0",
+   "runner": "ubuntu-22.04"
+  },
+  {
+   "kind": "qidi",
+   "name": "QIDISlicer",
+   "version": "1.2.5",
+   "runner": "ubuntu-24.04"
+  },
+  {
+   "kind": "snapmaker",
+   "name": "Snapmaker Orca",
+   "version": "unknown",
+   "runner": "ubuntu-24.04"
+  },
+  {
+   "kind": "superslicer",
+   "name": "SuperSlicer",
+   "version": "2.5.59.13",
+   "runner": "ubuntu-22.04"
+  }
+ ],
+ "recipes": [
+  {
+   "id": "battery_holder",
+   "title": "Battery and card holder",
+   "builtin": true
+  },
+  {
+   "id": "storage_box",
+   "title": "Box with lid",
+   "builtin": true
+  },
+  {
+   "id": "cable_organizer",
+   "title": "Cable organizer",
+   "builtin": true
+  },
+  {
+   "id": "knob",
+   "title": "Control knob",
+   "builtin": true
+  },
+  {
+   "id": "dock",
+   "title": "Device dock",
+   "builtin": true
+  },
+  {
+   "id": "enclosure",
+   "title": "Electronics enclosure",
+   "builtin": true
+  },
+  {
+   "id": "vase",
+   "title": "Faceted vase and lamp shade",
+   "builtin": true
+  },
+  {
+   "id": "coupon",
+   "title": "Fit coupon",
+   "builtin": true
+  },
+  {
+   "id": "gridfinity_baseplate",
+   "title": "Gridfinity baseplate",
+   "builtin": true
+  },
+  {
+   "id": "gridfinity_bin",
+   "title": "Gridfinity bin",
+   "builtin": true
+  },
+  {
+   "id": "gridfinity",
+   "title": "Gridfinity-style bin",
+   "builtin": true
+  },
+  {
+   "id": "hinged_box",
+   "title": "Hinged box",
+   "builtin": true
+  },
+  {
+   "id": "hose_adapter",
+   "title": "Hose and pipe adapter",
+   "builtin": true
+  },
+  {
+   "id": "device_stand",
+   "title": "Phone and tablet stand",
+   "builtin": true
+  },
+  {
+   "id": "plant_pot",
+   "title": "Self-watering planter",
+   "builtin": true
+  },
+  {
+   "id": "shelf_bracket",
+   "title": "Shelf bracket",
+   "builtin": true
+  },
+  {
+   "id": "pegboard",
+   "title": "SK\u00c5DIS pegboard accessory",
+   "builtin": true
+  },
+  {
+   "id": "gear_pair",
+   "title": "Spur gear pair",
+   "builtin": true
+  },
+  {
+   "id": "planter",
+   "title": "Twisted planter",
+   "builtin": true
+  },
+  {
+   "id": "desk_hanger",
+   "title": "Under-desk hanger",
+   "builtin": true
+  },
+  {
+   "id": "hook",
+   "title": "Wall hook",
+   "builtin": true
+  }
+ ],
+ "cells": {
+  "battery_holder": {
+   "bambu": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.593,
+     "exports": 2.714,
+     "checks": 2.711,
+     "load": 0.007
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.671,
+     "exports": 3.265,
+     "checks": 2.661,
+     "load": 0.008
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.603,
+     "exports": 3.052,
+     "checks": 2.026,
+     "load": 0.008
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.872,
+     "exports": 3.742,
+     "checks": 3.246,
+     "load": 0.009
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.69,
+     "exports": 3.454,
+     "checks": 2.691,
+     "load": 0.008
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.871,
+     "exports": 3.786,
+     "checks": 3.112,
+     "load": 0.01
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Battery and card holder",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.879,
+     "exports": 3.893,
+     "checks": 3.268,
+     "load": 0.009
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "cable_organizer": {
+   "bambu": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.224,
+     "exports": 0.134,
+     "checks": 0.428,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.217,
+     "exports": 0.149,
+     "checks": 0.366,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.188,
+     "exports": 0.118,
+     "checks": 0.286,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.287,
+     "exports": 0.177,
+     "checks": 0.541,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.232,
+     "exports": 0.163,
+     "checks": 0.372,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.283,
+     "exports": 0.177,
+     "checks": 0.517,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Cable organizer",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.274,
+     "exports": 0.184,
+     "checks": 0.455,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 6,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "coupon": {
+   "bambu": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.088,
+     "exports": 0.046,
+     "checks": 0.045,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.086,
+     "exports": 0.05,
+     "checks": 0.052,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.075,
+     "exports": 0.041,
+     "checks": 0.039,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.108,
+     "exports": 0.059,
+     "checks": 0.061,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.088,
+     "exports": 0.05,
+     "checks": 0.051,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.109,
+     "exports": 0.057,
+     "checks": 0.06,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Fit coupon",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.106,
+     "exports": 0.059,
+     "checks": 0.063,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "desk_hanger": {
+   "bambu": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.53,
+     "exports": 1.99,
+     "checks": 0.512,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.516,
+     "exports": 2.41,
+     "checks": 0.478,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.472,
+     "exports": 2.382,
+     "checks": 0.392,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.709,
+     "exports": 2.693,
+     "checks": 0.564,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.534,
+     "exports": 2.705,
+     "checks": 0.483,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.704,
+     "exports": 2.699,
+     "checks": 0.552,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Under-desk hanger",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.661,
+     "exports": 2.706,
+     "checks": 0.582,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "device_stand": {
+   "bambu": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.439,
+     "exports": 2.838,
+     "checks": 5.732,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.465,
+     "exports": 3.302,
+     "checks": 4.788,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.396,
+     "exports": 3.274,
+     "checks": 4.213,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.62,
+     "exports": 3.847,
+     "checks": 5.943,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.471,
+     "exports": 3.468,
+     "checks": 4.936,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.611,
+     "exports": 3.906,
+     "checks": 5.606,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Phone and tablet stand",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.597,
+     "exports": 4.03,
+     "checks": 5.798,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "dock": {
+   "bambu": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.644,
+     "exports": 0.432,
+     "checks": 0.902,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.72,
+     "exports": 0.503,
+     "checks": 0.898,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.568,
+     "exports": 0.491,
+     "checks": 0.693,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.937,
+     "exports": 0.585,
+     "checks": 1.086,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.726,
+     "exports": 0.546,
+     "checks": 0.924,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.936,
+     "exports": 0.585,
+     "checks": 1.068,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Device dock",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.93,
+     "exports": 0.614,
+     "checks": 1.082,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "enclosure": {
+   "bambu": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.012,
+     "exports": 6.3,
+     "checks": 5.462,
+     "load": 0.02
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.061,
+     "exports": 7.485,
+     "checks": 5.559,
+     "load": 0.02
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.935,
+     "exports": 7.668,
+     "checks": 4.807,
+     "load": 0.019
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.345,
+     "exports": 8.48,
+     "checks": 6.506,
+     "load": 0.025
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.066,
+     "exports": 7.858,
+     "checks": 5.682,
+     "load": 0.02
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.311,
+     "exports": 8.569,
+     "checks": 6.461,
+     "load": 0.025
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Electronics enclosure",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.348,
+     "exports": 8.833,
+     "checks": 6.56,
+     "load": 0.025
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "gear_pair": {
+   "bambu": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.551,
+     "exports": 12.458,
+     "checks": 6.452,
+     "load": 0.422
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.811,
+     "exports": 14.661,
+     "checks": 7.154,
+     "load": 0.443
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 2.959,
+     "exports": 13.296,
+     "checks": 6.556,
+     "load": 0.297
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 5.313,
+     "exports": 16.775,
+     "checks": 8.516,
+     "load": 0.725
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.831,
+     "exports": 15.285,
+     "checks": 7.273,
+     "load": 0.453
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 5.401,
+     "exports": 16.957,
+     "checks": 9.078,
+     "load": 0.796
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Spur gear pair",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 4.767,
+     "exports": 17.599,
+     "checks": 8.501,
+     "load": 0.526
+    },
+    "rollup": {
+     "PASS": 13,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "gridfinity": {
+   "bambu": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.163,
+     "exports": 2.283,
+     "checks": 2.64,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.207,
+     "exports": 2.644,
+     "checks": 2.581,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.137,
+     "exports": 2.889,
+     "checks": 2.158,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.581,
+     "exports": 3.069,
+     "checks": 3.127,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.21,
+     "exports": 2.743,
+     "checks": 2.748,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.588,
+     "exports": 3.03,
+     "checks": 3.102,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Gridfinity-style bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.576,
+     "exports": 3.212,
+     "checks": 3.198,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "gridfinity_baseplate": {
+   "bambu": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 4.04,
+     "exports": 3.077,
+     "checks": 1.549,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.949,
+     "exports": 3.574,
+     "checks": 1.619,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.941,
+     "exports": 3.571,
+     "checks": 1.395,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 5.166,
+     "exports": 4.098,
+     "checks": 1.905,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.964,
+     "exports": 3.643,
+     "checks": 1.633,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 5.133,
+     "exports": 4.132,
+     "checks": 1.877,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Gridfinity baseplate",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 5.017,
+     "exports": 4.254,
+     "checks": 1.935,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "gridfinity_bin": {
+   "bambu": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.024,
+     "exports": 2.243,
+     "checks": 2.84,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.088,
+     "exports": 2.652,
+     "checks": 2.719,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.95,
+     "exports": 2.669,
+     "checks": 2.252,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.432,
+     "exports": 3.05,
+     "checks": 3.324,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.067,
+     "exports": 2.717,
+     "checks": 2.74,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.396,
+     "exports": 3.038,
+     "checks": 3.216,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Gridfinity bin",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.363,
+     "exports": 3.14,
+     "checks": 3.392,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "hinged_box": {
+   "bambu": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.275,
+     "exports": 0.347,
+     "checks": 17.862,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.266,
+     "exports": 0.296,
+     "checks": 19.166,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.257,
+     "exports": 0.394,
+     "checks": 16.708,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.347,
+     "exports": 0.443,
+     "checks": 25.449,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.265,
+     "exports": 0.393,
+     "checks": 19.322,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.335,
+     "exports": 0.439,
+     "checks": 23.604,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Hinged box",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.343,
+     "exports": 0.368,
+     "checks": 25.07,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 11,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "hook": {
+   "bambu": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.122,
+     "exports": 0.103,
+     "checks": 0.451,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.125,
+     "exports": 0.111,
+     "checks": 0.493,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.118,
+     "exports": 0.101,
+     "checks": 0.448,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.167,
+     "exports": 0.138,
+     "checks": 0.576,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.126,
+     "exports": 0.114,
+     "checks": 0.411,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.163,
+     "exports": 0.137,
+     "checks": 0.549,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Wall hook",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.16,
+     "exports": 0.142,
+     "checks": 0.499,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "hose_adapter": {
+   "bambu": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.792,
+     "exports": 3.287,
+     "checks": 0.939,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.849,
+     "exports": 3.871,
+     "checks": 1.057,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.732,
+     "exports": 3.754,
+     "checks": 0.91,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.132,
+     "exports": 4.585,
+     "checks": 1.214,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.844,
+     "exports": 3.993,
+     "checks": 1.063,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.1,
+     "exports": 4.598,
+     "checks": 1.232,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Hose and pipe adapter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 1.137,
+     "exports": 4.734,
+     "checks": 1.25,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "knob": {
+   "bambu": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.028,
+     "exports": 2.911,
+     "checks": 1.6,
+     "load": 0.009
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.443,
+     "exports": 3.256,
+     "checks": 1.469,
+     "load": 0.008
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 2.995,
+     "exports": 3.287,
+     "checks": 1.316,
+     "load": 0.009
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 4.352,
+     "exports": 3.771,
+     "checks": 1.797,
+     "load": 0.01
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 3.395,
+     "exports": 3.456,
+     "checks": 1.379,
+     "load": 0.008
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 4.294,
+     "exports": 3.78,
+     "checks": 1.672,
+     "load": 0.01
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Control knob",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 4.503,
+     "exports": 3.942,
+     "checks": 1.679,
+     "load": 0.01
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "pegboard": {
+   "bambu": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.35,
+     "exports": 2.097,
+     "checks": 0.114,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.348,
+     "exports": 2.225,
+     "checks": 0.122,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.336,
+     "exports": 2.609,
+     "checks": 0.106,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.483,
+     "exports": 2.655,
+     "checks": 0.15,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.363,
+     "exports": 2.494,
+     "checks": 0.123,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.48,
+     "exports": 2.541,
+     "checks": 0.149,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "SK\u00c5DIS pegboard accessory",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.445,
+     "exports": 2.641,
+     "checks": 0.149,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 7,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "plant_pot": {
+   "bambu": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 9.463,
+     "exports": 8.292,
+     "checks": 8.725,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 9.54,
+     "exports": 9.097,
+     "checks": 9.135,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 8.973,
+     "exports": 9.442,
+     "checks": 7.838,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 12.63,
+     "exports": 10.619,
+     "checks": 10.424,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 9.815,
+     "exports": 9.469,
+     "checks": 9.142,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 12.488,
+     "exports": 10.752,
+     "checks": 10.113,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Self-watering planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 12.441,
+     "exports": 11.129,
+     "checks": 10.722,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 8,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "planter": {
+   "bambu": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.271,
+     "exports": 0.648,
+     "checks": 1.25,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.306,
+     "exports": 0.884,
+     "checks": 1.339,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.251,
+     "exports": 0.741,
+     "checks": 0.999,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.399,
+     "exports": 0.994,
+     "checks": 1.49,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.308,
+     "exports": 0.884,
+     "checks": 1.354,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.396,
+     "exports": 0.953,
+     "checks": 1.6,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Twisted planter",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.389,
+     "exports": 0.947,
+     "checks": 1.624,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 5,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "shelf_bracket": {
+   "bambu": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.339,
+     "exports": 0.705,
+     "checks": 7.461,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.352,
+     "exports": 0.819,
+     "checks": 7.083,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.322,
+     "exports": 0.73,
+     "checks": 6.206,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.468,
+     "exports": 0.997,
+     "checks": 8.582,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.357,
+     "exports": 0.824,
+     "checks": 7.172,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.446,
+     "exports": 0.984,
+     "checks": 8.292,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Shelf bracket",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.456,
+     "exports": 1.02,
+     "checks": 8.492,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 10,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "storage_box": {
+   "bambu": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.673,
+     "exports": 2.723,
+     "checks": 3.273,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.706,
+     "exports": 3.145,
+     "checks": 3.632,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.624,
+     "exports": 3.303,
+     "checks": 3.299,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.931,
+     "exports": 3.687,
+     "checks": 4.302,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.694,
+     "exports": 3.181,
+     "checks": 3.754,
+     "load": 0.001
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.918,
+     "exports": 3.679,
+     "checks": 4.289,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Box with lid",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.902,
+     "exports": 3.774,
+     "checks": 4.358,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 9,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  },
+  "vase": {
+   "bambu": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.527,
+     "exports": 2.24,
+     "checks": 1.616,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "elegoo": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.565,
+     "exports": 2.592,
+     "checks": 1.759,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "orca": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.51,
+     "exports": 2.815,
+     "checks": 1.308,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "prusa": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.784,
+     "exports": 2.949,
+     "checks": 2.005,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "qidi": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.57,
+     "exports": 2.581,
+     "checks": 1.789,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "snapmaker": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.773,
+     "exports": 2.964,
+     "checks": 1.992,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   },
+   "superslicer": {
+    "title": "Faceted vase and lamp shade",
+    "builtin": true,
+    "state": "slice-failed",
+    "seconds": {
+     "geometry": 0.716,
+     "exports": 3.013,
+     "checks": 2.121,
+     "load": 0.002
+    },
+    "rollup": {
+     "PASS": 4,
+     "WARN": 0,
+     "FAIL": 0,
+     "N/A": 1
+    },
+    "error": "not sliced"
+   }
+  }
+ },
+ "totals": {
+  "ok": 0,
+  "sliced": 0,
+  "cells": 147
+ }
+}

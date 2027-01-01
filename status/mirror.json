@@ -1,0 +1,158 @@
+{
+ "schema": 1,
+ "updated": "2026-12-27T11:57:25Z",
+ "checks": [
+  {
+   "date": "2026-12-20T10:59:52Z",
+   "seed": "2026-12-20",
+   "per_tag": 3,
+   "tags": [
+    {
+     "tag": "modules-1.0.0",
+     "files": 346,
+     "sampled": [
+      "pycollada-0.9.3-py3-none-any.whl",
+      "LICENCE-mapbox-earcut-2.1.0.txt",
+      "xxhash-4.1.0-cp312-cp312-win_amd64.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.0",
+     "files": 430,
+     "sampled": [
+      "netgen_occt-7.8.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "LICENCE-huggingface-hub-0.36.2.txt",
+      "SOURCE-7zip-26.06.tar.xz"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.1",
+     "files": 430,
+     "sampled": [
+      "LICENCE-bd-materials-0.2.6.txt",
+      "scikit_fem-12.0.2-py3-none-any.whl",
+      "uv-x86_64-unknown-linux-gnu.tar.gz"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.2",
+     "files": 429,
+     "sampled": [
+      "SOURCE-freecad-1.1.4.tar.gz",
+      "OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+      "scipy-1.18.1-cp312-cp312-win_amd64.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.3",
+     "files": 431,
+     "sampled": [
+      "LICENCE-mypy-extensions-1.2.0.txt",
+      "pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl",
+      "httpcore-1.0.9-py3-none-any.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.4",
+     "files": 431,
+     "sampled": [
+      "ATTRIBUTION-CAD-Recode-1e070ab.md",
+      "torch-2.11.0-cp312-cp312-macosx_11_0_arm64.whl",
+      "manifold3d-3.5.5-cp312-cp312-macosx_11_0_arm64.whl"
+     ],
+     "bad": []
+    }
+   ],
+   "sampled": 18,
+   "verified": 18,
+   "index": "ok",
+   "compat": "ok",
+   "problems": [],
+   "result": "passed",
+   "assets": 431,
+   "resolved": 431,
+   "run_url": "https://github.com/Reiss-Cashmore/form-studio/actions/runs/50616373835"
+  },
+  {
+   "date": "2026-12-27T11:57:25Z",
+   "seed": "2026-12-27",
+   "per_tag": 3,
+   "tags": [
+    {
+     "tag": "modules-1.0.0",
+     "files": 346,
+     "sampled": [
+      "LICENCE-rpds-py-2026.9.1.txt",
+      "scikit_learn-1.9.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "lib3mf-2.5.0-py3-none-macosx_10_9_universal2.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.0",
+     "files": 430,
+     "sampled": [
+      "pyyaml-6.0.4-cp312-cp312-macosx_11_0_arm64.whl",
+      "SOURCE-7zip-26.06.tar.xz",
+      "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.1",
+     "files": 430,
+     "sampled": [
+      "LICENCE-embreex-4.4.0.post1.txt",
+      "referencing-0.37.0-py3-none-any.whl",
+      "LICENCE-numpy-2.5.5.txt"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.2",
+     "files": 429,
+     "sampled": [
+      "mujoco_core-4.0.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "LICENCE-transformers-4.57.6.txt",
+      "shapely-2.2.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.3",
+     "files": 431,
+     "sampled": [
+      "LICENCE-glfw-2.11.0.txt",
+      "LICENCE-ezdxf-1.4.5.txt",
+      "embreex-4.4.0.post1-cp312-cp312-macosx_13_0_x86_64.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.4",
+     "files": 431,
+     "sampled": [
+      "cadquery_ocp_novtk-8.0.1.1.0-cp312-cp312-macosx_11_0_arm64.whl",
+      "jsonschema-4.26.0-py3-none-any.whl",
+      "ocpsvg-0.7.0-py3-none-any.whl"
+     ],
+     "bad": []
+    }
+   ],
+   "sampled": 18,
+   "verified": 18,
+   "index": "ok",
+   "compat": "ok",
+   "problems": [],
+   "result": "passed",
+   "assets": 431,
+   "resolved": 431,
+   "run_url": "https://github.com/Reiss-Cashmore/form-studio/actions/runs/52104892327"
+  }
+ ]
+}
